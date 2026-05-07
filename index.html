@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>PACE — Planejador de Produção 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1A2B4A;--teal:#0D8A7C;--blue:#1E5FA8;--amber:#D4770C;
+  --red:#C0392B;--orange:#E67E22;
+  --bg:#F0F3F8;--card:#fff;--border:#D5DCE8;--muted:#6B7A99;
+  --spark-bg:#D6F0EE;--spark-fg:#0B7A6E;
+  --captiva-bg:#D0E4F7;--captiva-fg:#1A4F8C;
+  --phev-bg:#FAE8CC;--phev-fg:#A85A00;
+}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--navy);min-height:100vh}
+.header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;color:#7ECDC6;letter-spacing:2px}
+.header h1{font-size:13px;font-weight:400;opacity:.85}
+.header-right{margin-left:auto}
+.btn{padding:8px 18px;border:none;border-radius:5px;font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+.btn-teal{background:var(--teal);color:#fff}.btn-teal:hover{background:#0B7A6E}
+
+.inputs-panel{background:var(--card);border-bottom:2px solid var(--border)}
+.panel-title{background:var(--navy);color:#fff;padding:9px 24px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.panel-title .hint{font-weight:400;font-size:10px;opacity:.65;text-transform:none;letter-spacing:.2px}
+.panel-body{padding:12px 24px 14px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.vol-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;overflow:hidden;flex:1;min-width:280px}
+.vol-card-header{padding:7px 12px;font-size:11px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;justify-content:space-between}
+.vol-card-header small{font-weight:400;opacity:.7;font-size:10px}
+.vol-card-body{padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vol-month{display:flex;flex-direction:column;gap:3px}
+.vol-month label{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);text-align:center}
+.vol-month input{width:100%;padding:7px 3px;border:2px solid var(--border);border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700;text-align:center;background:#fff;-moz-appearance:textfield;transition:border-color .15s}
+.vol-month input::-webkit-outer-spin-button,.vol-month input::-webkit-inner-spin-button{-webkit-appearance:none}
+.vol-month input:focus{outline:none;border-color:var(--teal)}
+.card-spark .vol-card-header{background:var(--spark-bg);color:var(--spark-fg)}
+.card-captiva .vol-card-header{background:var(--captiva-bg);color:var(--captiva-fg)}
+.card-phev .vol-card-header{background:var(--phev-bg);color:var(--phev-fg)}
+
+/* Params row */
+.params-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.param-block{display:flex;flex-direction:column;gap:4px;min-width:130px}
+.param-block label{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.param-block input{padding:8px 10px;border:2px solid var(--border);border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--navy);background:#fff;width:100%}
+.param-block input:focus{outline:none;border-color:var(--teal)}
+.hol-inp{padding:7px 9px;border:1px solid var(--border);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;resize:vertical;min-height:72px;color:var(--navy);background:#fff;width:100%}
+.hol-inp:focus{outline:none;border-color:var(--teal)}
+
+.alerts{display:flex;flex-direction:column}
+.alert{padding:8px 24px;font-size:11px;font-weight:600;display:none;align-items:flex-start;gap:8px}
+.alert.show{display:flex}
+.alert-cap{background:#FFF0EE;border-top:2px solid var(--red);color:var(--red)}
+.alert-info{background:#FFF8ED;border-top:1px solid #F5C27A;color:var(--amber);font-weight:500}
+
+.main{padding:14px 24px}
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:10px 12px;text-align:center}
+.kpi .val{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;color:var(--navy)}
+.kpi .lbl{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-top:3px}
+
+.tabs{display:flex;border-bottom:2px solid var(--border)}
+.tab{padding:8px 15px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .15s}
+.tab.active{color:var(--navy);border-bottom-color:var(--teal)}
+.tc{display:none}.tc.active{display:block;padding-top:14px}
+
+/* Parent nav tabs */
+.ptabs{display:flex;gap:4px;padding:10px 0 0 0;border-bottom:none;margin-bottom:0}
+.ptab{
+  padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;border-radius:8px 8px 0 0;
+  border:2px solid transparent;border-bottom:none;white-space:nowrap;transition:all .15s;
+  color:var(--muted);background:#E4E9F2;margin-right:2px;
+}
+.ptab:hover{background:#D5DCE8;color:var(--navy)}
+.ptab.active{color:#fff;border-color:var(--border);border-bottom:2px solid #fff;margin-bottom:-2px;z-index:1;position:relative}
+.ptab-logistica.active{background:#0B7A6E}
+.ptab-producao.active{background:#1A4F8C}
+.ptab-custos.active{background:#A85A00}
+.ptab-dashboard.active{background:var(--navy)}
+
+/* Panel that wraps inner tabs */
+.ppanel{
+  display:none;border:2px solid var(--border);border-radius:0 8px 8px 8px;
+  background:var(--card);padding:0;
+}
+.ppanel.active{display:block}
+.ptab-logistica.active ~ .ppanel-logistica,
+.ppanel-logistica.active{border-top-color:#0B7A6E}
+.ppanel-producao.active{border-top-color:#1A4F8C}
+.ppanel-custos.active{border-top-color:#A85A00}
+.ppanel-dashboard.active{border-top-color:var(--navy)}
+
+/* Inner sub-tabs inside each panel */
+.stabs{display:flex;border-bottom:2px solid var(--border);padding:0 14px;background:var(--bg);border-radius:0}
+.stab{padding:7px 14px;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .15s}
+.stab.active{color:var(--navy);border-bottom-color:var(--teal)}
+.sc2{display:none;padding:14px}.sc2.active{display:block}
+
+.tscroll{overflow:auto;max-height:520px}
+.dt{width:100%;border-collapse:collapse;font-size:11px}
+.dt th{background:var(--navy);color:#fff;padding:7px 9px;text-align:center;font-size:9px;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;position:sticky;top:0;z-index:1}
+.dt th:first-child{text-align:left}
+.dt td{padding:5px 9px;border-bottom:1px solid var(--border);text-align:center;font-family:'IBM Plex Mono',monospace;font-size:11px;white-space:nowrap}
+.dt td:first-child{text-align:left;font-family:'IBM Plex Sans',sans-serif;font-size:11px}
+.dt tr:hover td{background:#EDF4FF!important}
+.mhdr td{background:var(--blue)!important;color:#fff!important;font-family:'IBM Plex Sans',sans-serif!important;font-weight:700!important;font-size:11px!important;padding:7px 9px!important}
+.subr td{background:var(--navy)!important;color:#fff!important;font-weight:700!important}
+.row-over td{background:#FFF0EE!important}
+.row-warn td{background:#FFFBF0!important}
+.sbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.sc{border-radius:6px;padding:7px 14px;font-size:12px;font-weight:700}
+.sc-ok{background:#D6F0EE;color:#0B7A6E;border:1px solid #0D8A7C}
+.sc-w{background:#FFF0D0;color:var(--orange);border:1px solid var(--orange)}
+.sc-o{background:#FDECEC;color:var(--red);border:1px solid var(--red)}
+
+/* ORDERS TAB */
+.orders-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+.order-card{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.order-card-hdr{padding:9px 14px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.order-card-hdr .add-btn{background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4);color:#fff;padding:3px 10px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s}
+.order-card-hdr .add-btn:hover{background:rgba(255,255,255,.4)}
+.order-card-body{padding:10px}
+.order-row{display:grid;grid-template-columns:1fr 100px 28px;gap:6px;align-items:center;margin-bottom:6px}
+.order-row input[type=date],.order-row input[type=number]{
+  padding:6px 8px;border:1px solid var(--border);border-radius:4px;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--navy);
+  background:#fff;width:100%;transition:border-color .15s}
+.order-row input:focus{outline:none;border-color:var(--teal)}
+.order-row .del-btn{background:none;border:1px solid #FDECEC;color:var(--red);border-radius:4px;
+  width:28px;height:28px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.order-row .del-btn:hover{background:#FDECEC}
+.order-empty{font-size:11px;color:var(--muted);text-align:center;padding:12px;font-style:italic}
+.order-note{font-size:10px;color:var(--muted);margin-top:8px;padding:8px;background:var(--bg);border-radius:5px;line-height:1.5}
+
+/* Caps table */
+.caps-table{width:100%;border-collapse:collapse;font-size:12px}
+.caps-table th{background:var(--navy);color:#fff;padding:8px 12px;text-align:center;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
+.caps-table th:first-child{text-align:left;min-width:90px}
+.caps-table td{padding:5px 8px;border-bottom:1px solid var(--border);text-align:center}
+.caps-table tr:nth-child(even){background:#F8FAFD}
+.caps-table td:first-child{font-weight:700;font-family:'IBM Plex Sans',sans-serif;text-align:left;color:var(--navy)}
+.caps-table input[type=number]{width:72px;padding:5px 6px;border:1px solid var(--border);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center;background:#fff;-moz-appearance:textfield}
+.caps-table input[type=number]::-webkit-outer-spin-button,.caps-table input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.caps-table input[type=number]:focus{outline:none;border-color:var(--teal)}
+.caps-maxday{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--navy)}
+
+/* Manual-only toggle */
+.toggle-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#FFF8ED;border:1px solid #F5C27A;border-radius:5px;margin-bottom:8px;cursor:pointer;user-select:none}
+.toggle-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--amber);cursor:pointer;flex-shrink:0}
+.toggle-row label{font-size:11px;font-weight:700;color:var(--amber);cursor:pointer}
+.toggle-row.active{background:#FFF0EE;border-color:var(--red)}
+.toggle-row.active label{color:var(--red)}
+/* ── ACCESS MODAL ─────────────────────────────────────────── */
+#access-overlay{position:fixed;inset:0;z-index:9999;background:var(--navy);display:flex;align-items:center;justify-content:center}
+.access-card{background:#fff;border-radius:16px;padding:48px 40px;max-width:480px;width:90%;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.4)}
+.access-logo{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;color:var(--teal);letter-spacing:3px;margin-bottom:6px}
+.access-sub{font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:32px}
+.access-btn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.access-btn{padding:20px 12px;border:2px solid var(--border);border-radius:10px;background:#fff;cursor:pointer;transition:all .2s;font-family:'IBM Plex Sans',sans-serif;text-align:center}
+.access-btn:hover{border-color:var(--teal);background:#F0FAF9}
+.access-btn.selected{border-color:var(--teal);background:#D6F0EE}
+.access-btn .ab-icon{font-size:30px;margin-bottom:8px}
+.access-btn .ab-title{font-size:14px;font-weight:700;color:var(--navy)}
+.access-btn .ab-desc{font-size:11px;color:var(--muted);margin-top:4px}
+#pwd-block{display:none;margin-bottom:20px;text-align:left}
+#pwd-block label{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px}
+#pwd-input{width:100%;padding:12px 14px;border:2px solid var(--border);border-radius:8px;font-family:'IBM Plex Mono',monospace;font-size:18px;letter-spacing:3px;transition:border-color .2s;text-align:center}
+#pwd-input:focus{outline:none;border-color:var(--teal)}
+#pwd-input.error{border-color:var(--red)}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#pwd-error{color:var(--red);font-size:11px;margin-top:6px;min-height:16px;text-align:center}
+#access-go{width:100%;padding:14px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s}
+#access-go:hover{background:#0B7A6E}
+.view-banner{background:#2E4D7B;color:#fff;padding:6px 24px;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.view-banner button{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);color:#fff;padding:3px 12px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer}
+.view-banner button:hover{background:rgba(255,255,255,.35)}
+body.view-mode input,body.view-mode textarea,body.view-mode select{pointer-events:none!important;opacity:.6!important}
+body.view-mode button{pointer-events:none!important;opacity:.6!important}
+body.view-mode .ptab,body.view-mode .stab{pointer-events:auto!important;opacity:1!important}
+body.view-mode .view-banner button,body.view-mode #unofficial-banner button{pointer-events:auto!important;opacity:1!important}
+body.view-mode label{cursor:default!important;pointer-events:none!important}
+</style>
+</head>
+<body>
+
+<!-- ── ACCESS MODAL ─────────────────────────────────────────── -->
+<div id="access-overlay">
+  <div class="access-card">
+    <div class="access-logo">PACE</div>
+    <div class="access-sub">PLANEJADOR DE PRODUÇÃO 2026</div>
+    <div style="font-size:13px;color:var(--navy);font-weight:600;margin-bottom:20px">Como deseja acessar?</div>
+    <div class="access-btn-row">
+      <button class="access-btn" id="btn-view" onclick="selectMode('view')">
+        <div class="ab-icon">👁</div>
+        <div class="ab-title">Visualizar</div>
+        <div class="ab-desc">Acesso somente leitura</div>
+      </button>
+      <button class="access-btn" id="btn-edit" onclick="selectMode('edit')">
+        <div class="ab-icon">✏️</div>
+        <div class="ab-title">Editar</div>
+        <div class="ab-desc">Requer senha</div>
+      </button>
+    </div>
+    <div id="pwd-block">
+      <label for="pwd-input">Senha de acesso</label>
+      <input type="password" id="pwd-input" placeholder="••••••••••••" onkeydown="if(event.key==='Enter')doAccess()">
+      <div id="pwd-error"></div>
+    </div>
+    <button id="access-go" onclick="doAccess()">Entrar</button>
+  </div>
+</div>
+
+<!-- ── VIEW MODE BANNER ──────────────────────────────────────── -->
+<div class="view-banner" id="view-banner" style="display:none">
+  <span>👁 Modo Visualização — campos desabilitados</span>
+  <button onclick="showAccessModal()">🔓 Entrar como Editor</button>
+</div>
+
+<!-- ── UNOFFICIAL CONFIG BANNER ─────────────────────────────── -->
+<div id="unofficial-banner" style="display:none;background:#C0392B;color:#fff;padding:7px 24px;
+  font-size:12px;font-weight:700;align-items:center;justify-content:space-between;gap:12px;
+  position:sticky;top:0;z-index:998;flex-wrap:wrap">
+  <span>⚠ ATENÇÃO: Configuração não oficial carregada — os dados exibidos não refletem o plano oficial da PACE</span>
+  <button onclick="reloadBaseConfig()" style="background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4);
+    color:#fff;padding:4px 14px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
+    ↩ Restaurar config oficial
+  </button>
+</div>
+
+<script>
+const CORRECT_PWD='paceplanej_26';
+const BASE_CONFIG={"version": 1, "volumes": {"Spark EUV": {"5": 0, "6": 0, "7": 0, "8": 1248, "9": 1440, "10": 1152, "11": 288, "12": 384}, "Captiva EV": {"5": 0, "6": 288, "7": 576, "8": 504, "9": 360, "10": 432, "11": 288, "12": 0}, "Captiva PHEV": {"5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 144, "11": 792, "12": 1064}}, "params": {"clearance": 7, "max_lot": 21, "n_lines": 5, "start_spark": "2026-07-01", "start_captiva": "2026-06-01", "start_phev": "2026-09-13"}, "holidays": "01/05/2026\n04/06/2026\n05/06/2026\n24/06/2026\n07/09/2026\n12/10/2026\n02/11/2026\n20/11/2026\n24/12/2026\n25/12/2026\n31/12/2026", "capState": {"5": {"Spark EUV": 7, "Captiva EV": 1, "Captiva PHEV": 1}, "6": {"Spark EUV": 7, "Captiva EV": 6, "Captiva PHEV": 1}, "7": {"Spark EUV": 12, "Captiva EV": 10, "Captiva PHEV": 1}, "8": {"Spark EUV": 17, "Captiva EV": 17, "Captiva PHEV": 1}, "9": {"Spark EUV": 17, "Captiva EV": 17, "Captiva PHEV": 10}, "10": {"Spark EUV": 18, "Captiva EV": 18, "Captiva PHEV": 12}, "11": {"Spark EUV": 18, "Captiva EV": 18, "Captiva PHEV": 14}, "12": {"Spark EUV": 18, "Captiva EV": 18, "Captiva PHEV": 15}}, "manualOrders": {"Spark EUV": [{"porto": "2026-07-06", "qty": 192, "splitKit": false, "batteryPorto": null}, {"porto": "2026-07-20", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-07-27", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-03", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-10", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-17", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-24", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-31", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-07", "qty": 384, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-14", "qty": 192, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-21", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-28", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-05", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-12", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-19", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-02", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-09", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-16", "qty": 96, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-23", "qty": 96, "splitKit": false, "batteryPorto": null}], "Captiva EV": [{"porto": "2026-05-11", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-05-18", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-05-25", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-06-08", "qty": 144, "splitKit": true, "batteryPorto": "2026-06-15"}, {"porto": "2026-06-15", "qty": 72, "splitKit": true, "batteryPorto": "2026-06-29"}, {"porto": "2026-06-22", "qty": 144, "splitKit": true, "batteryPorto": "2026-06-29"}, {"porto": "2026-06-29", "qty": 144, "splitKit": true, "batteryPorto": "2026-07-06"}, {"porto": "2026-07-06", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-07-13", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-07-20", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-07-27", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-03", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-10", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-17", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-24", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-08-31", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-07", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-14", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-21", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-28", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-05", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-12", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-19", "qty": 72, "splitKit": false, "batteryPorto": null}], "Captiva PHEV": [{"porto": "2026-09-14", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-21", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-09-28", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-05", "qty": 72, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-12", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-19", "qty": 144, "splitKit": false, "batteryPorto": null}, {"porto": "2026-10-26", "qty": 360, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-02", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-09", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-16", "qty": 288, "splitKit": false, "batteryPorto": null}, {"porto": "2026-11-23", "qty": 216, "splitKit": false, "batteryPorto": null}]}, "manualOnly": {"Spark EUV": true, "Captiva EV": true, "Captiva PHEV": true}, "lineOverrides": {"2026-7-10": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-11": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-12": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-13": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-14": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-17": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-18": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-19": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-20": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-21": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-25": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-26": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-27": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-28": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-24": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-31": {"Spark EUV": 3, "Captiva EV": 2}, "2026-8-1": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-2": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-3": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-4": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-8": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-9": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-10": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-11": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-14": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-15": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-16": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-17": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-18": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-21": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-22": {"Spark EUV": 4, "Captiva EV": 1}, "2026-8-24": {"Spark EUV": 4, "Captiva EV": 1, "Captiva PHEV": 0}, "2026-8-25": {"Spark EUV": 4, "Captiva EV": 1, "Captiva PHEV": 0}, "2026-8-28": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-8-29": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-8-30": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-7-7": {"Captiva EV": 1, "Spark EUV": 4}, "2026-7-6": {"Captiva EV": 1, "Spark EUV": 4}, "2026-7-5": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-4": {"Captiva EV": 2, "Spark EUV": 3}, "2026-7-3": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-21": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-22": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-23": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-24": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-27": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-28": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-29": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-30": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-31": {"Spark EUV": 3, "Captiva EV": 2}, "2026-6-16": {"Spark EUV": 2, "Captiva EV": 3}, "2026-6-20": {"Spark EUV": 2, "Captiva EV": 2}, "2026-9-1": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-2": {"Spark EUV": 3, "Captiva PHEV": 1, "Captiva EV": 1}, "2026-9-5": {"Spark EUV": 3, "Captiva PHEV": 1, "Captiva EV": 1}, "2026-9-6": {"Spark EUV": 3, "Captiva PHEV": 1, "Captiva EV": 1}, "2026-9-7": {"Spark EUV": 3, "Captiva PHEV": 1, "Captiva EV": 1}, "2026-9-8": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-9": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-13": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-14": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-15": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-16": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-19": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-20": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-21": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-22": {"Spark EUV": 0, "Captiva EV": 1, "Captiva PHEV": 3}, "2026-9-23": {"Captiva PHEV": 3, "Captiva EV": 2}, "2026-9-26": {"Captiva EV": 2, "Captiva PHEV": 3}, "2026-9-28": {"Captiva EV": 2, "Captiva PHEV": 3, "Spark EUV": 1}, "2026-9-29": {"Captiva EV": 2, "Captiva PHEV": 3, "Spark EUV": 1}, "2026-9-30": {"Captiva EV": 1, "Captiva PHEV": 3, "Spark EUV": 1}, "2026-10-3": {"Spark EUV": 1, "Captiva EV": 1, "Captiva PHEV": 3}, "2026-10-4": {"Spark EUV": 1, "Captiva PHEV": 3, "Captiva EV": 1}, "2026-10-6": {"Captiva PHEV": 4, "Spark EUV": 1, "Captiva EV": 0}, "2026-10-9": {"Captiva PHEV": 4, "Captiva EV": 0, "Spark EUV": 1}, "2026-10-10": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-9-27": {"Captiva PHEV": 3, "Captiva EV": 2}, "2026-10-11": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-12": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-13": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-16": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-17": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-23": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-24": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-25": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-27": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-26": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-30": {"Spark EUV": 1, "Captiva EV": 0, "Captiva PHEV": 4}, "2026-10-18": {"Spark EUV": 1, "Captiva PHEV": 4, "Captiva EV": 0}, "2026-11-1": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-2": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-3": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-4": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-7": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-8": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-11-11": {"Captiva PHEV": 5}, "2026-11-14": {"Captiva PHEV": 5}, "2026-11-15": {"Captiva PHEV": 5}, "2026-11-16": {"Captiva PHEV": 5}, "2026-11-17": {"Captiva PHEV": 5}, "2026-11-18": {"Captiva PHEV": 5}, "2026-8-23": {"Spark EUV": 4, "Captiva EV": 1}, "2026-7-29": {"Spark EUV": 3, "Captiva EV": 2}, "2026-7-22": {"Captiva EV": 1, "Spark EUV": 4}, "2026-9-3": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-9-17": {"Spark EUV": 3, "Captiva EV": 1, "Captiva PHEV": 1}, "2026-8-19": {"Spark EUV": 4, "Captiva EV": 1}, "2026-11-9": {"Spark EUV": 1, "Captiva PHEV": 4}, "2026-10-5": {"Captiva EV": 1, "Captiva PHEV": 4}, "2026-10-19": {"Captiva PHEV": 4, "Spark EUV": 1}}, "saturdayWeeks": ["2026-W38", "2026-W40", "2026-W34", "2026-W35"]};
+let _accessMode=null;
+let _usingBaseConfig=true;
+
+function selectMode(mode){
+  _accessMode=mode;
+  document.getElementById('btn-view').classList.toggle('selected',mode==='view');
+  document.getElementById('btn-edit').classList.toggle('selected',mode==='edit');
+  document.getElementById('pwd-block').style.display=mode==='edit'?'block':'none';
+  document.getElementById('pwd-error').textContent='';
+  if(mode==='edit') setTimeout(()=>document.getElementById('pwd-input').focus(),50);
+}
+
+function doAccess(){
+  if(!_accessMode){ document.getElementById('pwd-error').textContent='Selecione uma opção.'; return; }
+  if(_accessMode==='edit'){
+    const pwd=document.getElementById('pwd-input').value;
+    if(pwd!==CORRECT_PWD){
+      const inp=document.getElementById('pwd-input');
+      inp.classList.add('error');inp.style.animation='shake .3s';
+      document.getElementById('pwd-error').textContent='Senha incorreta. Tente novamente.';
+      setTimeout(()=>{inp.classList.remove('error');inp.style.animation='';inp.value='';inp.focus();},600);
+      return;
+    }
+    document.body.classList.remove('view-mode');
+    document.getElementById('view-banner').style.display='none';
+    setUnofficialBanner(false);
+  } else {
+    document.body.classList.add('view-mode');
+    document.getElementById('view-banner').style.display='flex';
+  }
+  document.getElementById('access-overlay').style.display='none';
+}
+
+function showAccessModal(){
+  _accessMode='edit';
+  document.getElementById('btn-view').classList.remove('selected');
+  document.getElementById('btn-edit').classList.add('selected');
+  document.getElementById('pwd-block').style.display='block';
+  document.getElementById('pwd-input').value='';
+  document.getElementById('pwd-error').textContent='';
+  document.getElementById('access-overlay').style.display='flex';
+  setTimeout(()=>document.getElementById('pwd-input').focus(),100);
+}
+
+function setUnofficialBanner(show){
+  _usingBaseConfig=!show;
+  const el=document.getElementById('unofficial-banner');
+  if(el) el.style.display=show?'flex':'none';
+}
+
+selectMode('view');
+</script>
+
+<div class="header">
+  <div class="logo">PACE</div>
+  <h1>Planejador de Produção — Maio a Dezembro 2026</h1>
+  <div class="header-right" style="display:flex;gap:8px;align-items:center">
+    <span id="cloud-status" style="font-size:11px;color:var(--muted);white-space:nowrap">☁ Conectando...</span>
+    <button class="btn" style="background:#2E4D7B;color:#fff" onclick="saveConfig()" title="Salvar todas as configurações em arquivo .json">💾 Salvar Config</button>
+    <label class="btn" style="background:#2E4D7B;color:#fff;cursor:pointer" title="Carregar configuração salva anteriormente">
+      📂 Carregar Config
+      <input type="file" id="load-input" accept=".json" style="display:none" onchange="loadConfig(event)">
+    </label>
+    <button class="btn btn-teal" onclick="exportExcel()">⬇ Exportar Excel</button>
+  </div>
+</div>
+
+<div class="inputs-panel">
+  <div class="panel-title">📋 Volumes Mensais de Produção <span class="hint">— altere qualquer valor para recalcular automaticamente</span></div>
+  <div class="panel-body">
+    <div class="vol-card card-spark"><div class="vol-card-header">🟢 Spark EUV <small>lote: 96 un</small></div><div class="vol-card-body" id="in-spark"></div></div>
+    <div class="vol-card card-captiva"><div class="vol-card-header">🔵 Captiva EV <small>lote: 72 un</small></div><div class="vol-card-body" id="in-captiva"></div></div>
+    <div class="vol-card card-phev"><div class="vol-card-header">🟠 Captiva PHEV <small>lote: 72 un</small></div><div class="vol-card-body" id="in-phev"></div></div>
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:280px">
+      <div class="params-row">
+        <div class="param-block">
+          <label>⏱ Desembaraço (dias)</label>
+          <input type="number" id="clearance" min="0" max="60" value="7" oninput="recalc()">
+        </div>
+        <div class="param-block">
+          <label>🔴 Limite lote (dias)</label>
+          <input type="number" id="max_lot" min="1" max="90" value="22" oninput="recalc()">
+        </div>
+        <div class="param-block">
+          <label>🏭 Nº de Linhas</label>
+          <input type="number" id="n_lines" min="1" max="20" value="5" oninput="recalc()">
+        </div>
+        <div class="param-block">
+          <label>⏰ Hora extra (h/dia)</label>
+          <input type="number" id="overtime_h" min="0" max="8" step="0.5" value="2" oninput="recalc()"
+                 title="Horas extras por dia quando ativado. Jornada normal = 8,5h.">
+        </div>
+        <div class="param-block">
+          <label>💲 Demurrage (R$/dia/cont)</label>
+          <input type="number" id="demurrage_rate" min="0" step="1" value="150" oninput="renderDemurrage()"
+                 title="Valor do demurrage por dia por container em demurrage">
+        </div>
+      </div>
+      <div class="params-row">
+        <div class="param-block" style="min-width:160px">
+          <label style="color:var(--spark-fg)">🟢 Início Spark EUV</label>
+          <input type="date" id="start_spark" value="2026-08-01" oninput="recalc()"
+                 style="padding:7px 8px;border:2px solid var(--spark-bg);border-radius:5px;font-size:12px;color:var(--navy);background:#fff;width:100%">
+        </div>
+        <div class="param-block" style="min-width:160px">
+          <label style="color:var(--captiva-fg)">🔵 Início Captiva EV</label>
+          <input type="date" id="start_captiva" value="2026-06-02" oninput="recalc()"
+                 style="padding:7px 8px;border:2px solid var(--captiva-bg);border-radius:5px;font-size:12px;color:var(--navy);background:#fff;width:100%">
+        </div>
+        <div class="param-block" style="min-width:160px">
+          <label style="color:var(--phev-fg)">🟠 Início Captiva PHEV</label>
+          <input type="date" id="start_phev" value="2026-10-01" oninput="recalc()"
+                 style="padding:7px 8px;border:2px solid var(--phev-bg);border-radius:5px;font-size:12px;color:var(--navy);background:#fff;width:100%">
+        </div>
+      </div>
+      <div>
+        <label style="display:block;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:5px">📅 Feriados (dd/mm/aaaa)</label>
+        <textarea class="hol-inp" id="holidays"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alerts">
+  <div class="alert alert-cap" id="al-cap"><span>🔴</span><span id="al-cap-msg"></span></div>
+  <div class="alert alert-info" id="al-info"><span>ℹ</span><span id="al-info-msg"></span></div>
+</div>
+
+<div class="main">
+  <div class="kpi-row" id="kpis"></div>
+
+  <!-- ── PARENT TABS ─────────────────────────────────────────────── -->
+  <div class="ptabs">
+    <div class="ptab ptab-logistica active" onclick="swP('logistica',this)">🚢 Logística</div>
+    <div class="ptab ptab-producao"        onclick="swP('producao',this)">🏭 Produção</div>
+    <div class="ptab ptab-custos"          onclick="swP('custos',this)">💲 Custos</div>
+    <div class="ptab ptab-dashboard"       onclick="swP('dashboard',this)">📊 Dashboard</div>
+  </div>
+
+  <!-- ── LOGÍSTICA ─────────────────────────────────────────────────── -->
+  <div class="ppanel ppanel-logistica active" id="ppanel-logistica" style="border-top-color:#0B7A6E">
+    <div class="stabs">
+      <div class="stab active" onclick="sw('recv',this,'logistica')">📦 Recebimento</div>
+      <div class="stab"        onclick="sw('orders',this,'logistica')">📋 Ordens de Compra</div>
+      <div class="stab"        onclick="sw('cont',this,'logistica')">🚢 Containers</div>
+    </div>
+    <div class="sc2 active" id="tab-recv"></div>
+    <div class="sc2"        id="tab-orders"></div>
+    <div class="sc2"        id="tab-cont"></div>
+  </div>
+
+  <!-- ── PRODUÇÃO ──────────────────────────────────────────────────── -->
+  <div class="ppanel ppanel-producao" id="ppanel-producao" style="border-top-color:#1A4F8C">
+    <div class="stabs">
+      <div class="stab active" onclick="sw('lots',this,'producao')">🏷 Controle de Lotes</div>
+      <div class="stab"        onclick="sw('cal',this,'producao')">🗓 Calendário</div>
+      <div class="stab"        onclick="sw('lines',this,'producao')">🏭 Linhas</div>
+      <div class="stab"        onclick="sw('caps',this,'producao')">⚙ Cap. por Linha</div>
+      <div class="stab"        onclick="sw('sats',this,'producao')">📅 Sábados</div>
+    </div>
+    <div class="sc2 active" id="tab-lots"></div>
+    <div class="sc2"        id="tab-cal"></div>
+    <div class="sc2"        id="tab-lines"></div>
+    <div class="sc2"        id="tab-caps"></div>
+    <div class="sc2"        id="tab-sats"></div>
+  </div>
+
+  <!-- ── CUSTOS ────────────────────────────────────────────────────── -->
+  <div class="ppanel ppanel-custos" id="ppanel-custos" style="border-top-color:#A85A00">
+    <div class="stabs">
+      <div class="stab active" onclick="sw('demurrage',this,'custos')">⚠ Demurrage</div>
+      <div class="stab"        onclick="sw('porto-storage',this,'custos')">🏪 Armazenagem Porto</div>
+      <div class="stab"        onclick="sw('fob',this,'custos')">💴 Valor FOB</div>
+    </div>
+    <div class="sc2 active" id="tab-demurrage"></div>
+    <div class="sc2"        id="tab-porto-storage"></div>
+    <div class="sc2"        id="tab-fob"></div>
+  </div>
+
+  <!-- ── DASHBOARD ─────────────────────────────────────────────────── -->
+  <div class="ppanel ppanel-dashboard" id="ppanel-dashboard" style="border-top-color:#1A2B4A">
+    <div class="sc2 active" id="tab-dash" style="padding:14px"></div>
+  </div>
+</div>
+
+<script>
+const Y=2026,MOS=[5,6,7,8,9,10,11,12],NL=5;
+const MN={5:"Maio",6:"Junho",7:"Julho",8:"Agosto",9:"Setembro",10:"Outubro",11:"Novembro",12:"Dezembro"};
+const MS={5:"Mai",6:"Jun",7:"Jul",8:"Ago",9:"Set",10:"Out",11:"Nov",12:"Dez"};
+const MODELS=["Spark EUV","Captiva EV","Captiva PHEV"];
+const BATCH={"Spark EUV":96,"Captiva EV":72,"Captiva PHEV":72};
+const MBG={"Spark EUV":"#D6F0EE","Captiva EV":"#D0E4F7","Captiva PHEV":"#FAE8CC"};
+const MFG={"Spark EUV":"#0B7A6E","Captiva EV":"#1A4F8C","Captiva PHEV":"#A85A00"};
+const BH=["19/06/2026","07/09/2026","12/10/2026","02/11/2026","15/11/2026","20/11/2026","25/12/2026"];
+const DEF={
+  "Spark EUV":  {5:0,6:0,7:0,8:1248,9:1440,10:1152,11:288,12:384},
+  "Captiva EV": {5:0,6:288,7:576,8:504,9:360,10:432,11:288,12:0},
+  "Captiva PHEV":{5:0,6:0,7:0,8:0,9:0,10:144,11:792,12:1064},
+};
+const IDS={"Spark EUV":"in-spark","Captiva EV":"in-captiva","Captiva PHEV":"in-phev"};
+
+// ── PER-MONTH LINE CAPACITIES ─────────────────────────────────────────────────
+// FOB values per model per lot (CNY per vehicle)
+const fobState = {
+  "Spark EUV":    {rate: 5.5, lots: {}},  // lots: {lotNum: cnyPerVehicle}
+  "Captiva EV":   {rate: 5.5, lots: {}},
+  "Captiva PHEV": {rate: 5.5, lots: {}},
+};
+
+// Defaults: Spark=18, Captiva=18, PHEV=15
+const CAP_DEFAULTS={"Spark EUV":18,"Captiva EV":18,"Captiva PHEV":15};
+const capState=Object.fromEntries(MOS.map(mo=>[mo,Object.fromEntries(MODELS.map(m=>[m,CAP_DEFAULTS[m]]))]));
+
+function getCaps(mo){return capState[mo]||Object.fromEntries(MODELS.map(m=>[m,CAP_DEFAULTS[m]]));}
+function updateCap(mo,model,val){
+  const v=parseInt(val)||CAP_DEFAULTS[model];
+  capState[mo][model]=Math.max(1,v);
+  renderCaps();
+  recalc();
+}
+
+function renderCaps(){
+  const nLines=gp('n_lines')||5;
+  let html=`<div style="margin-bottom:12px;font-size:12px;color:var(--muted)">
+    Defina a capacidade máxima de produção por linha por dia, para cada mês e modelo.
+    A capacidade total do dia = nº de linhas × cap/linha.
+  </div>
+  <div class="tscroll"><table class="caps-table"><thead><tr>
+    <th>Mês</th>
+    <th style="color:#7ECDC6">🟢 Spark EUV<br><small style="font-weight:400">un/linha/dia</small></th>
+    <th style="color:#90BEF0">🔵 Captiva EV<br><small style="font-weight:400">un/linha/dia</small></th>
+    <th style="color:#F5C27A">🟠 Captiva PHEV<br><small style="font-weight:400">un/linha/dia</small></th>
+    <th>Máx total/dia</th>
+  </tr></thead><tbody>`;
+
+  MOS.forEach(mo=>{
+    const caps=getCaps(mo);
+    const maxDay=nLines*Math.max(...MODELS.map(m=>caps[m]));
+    html+=`<tr>
+      <td>${MN[mo]}</td>
+      ${MODELS.map(m=>`<td style="background:${MBG[m]}20">
+        <input type="number" min="1" max="100"
+          value="${caps[m]}"
+          onchange="updateCap(${mo},'${m}',this.value)"
+          style="border-color:${MBG[m]}">
+      </td>`).join('')}
+      <td><span class="caps-maxday">${maxDay} un</span><br><small style="color:var(--muted);font-size:10px">${nLines}L × max(${MODELS.map(m=>caps[m]).join('/')})</small></td>
+    </tr>`;
+  });
+
+  html+=`</tbody></table></div>
+  <p style="font-size:10px;color:var(--muted);margin-top:10px">
+    Altere o <b>Nº de Linhas</b> no painel superior para atualizar a capacidade total.
+    Valores padrão: Spark ${CAP_DEFAULTS["Spark EUV"]} | Captiva EV ${CAP_DEFAULTS["Captiva EV"]} | PHEV ${CAP_DEFAULTS["Captiva PHEV"]} un/linha/dia.
+  </p>`;
+  document.getElementById('tab-caps').innerHTML=html;
+}
+const manualOrders={"Spark EUV":[],"Captiva EV":[],"Captiva PHEV":[]};
+// manualOnly[model] = true → ignore auto-calculated receipts, use only manual orders
+const manualOnly={"Spark EUV":false,"Captiva EV":false,"Captiva PHEV":false};
+
+function toggleManualOnly(model){
+  manualOnly[model]=!manualOnly[model];
+  renderOrders();
+  recalc();
+}
+function addOrder(model){
+  if(document.body.classList.contains('view-mode'))return;
+  manualOrders[model].push({porto:null,qty:BATCH[model]});
+  renderOrders();
+  recalc();
+}
+function removeOrder(model,idx){
+  if(document.body.classList.contains('view-mode'))return;
+  manualOrders[model].splice(idx,1);
+  renderOrders();
+  recalc();
+}
+function updateOrder(model,idx,field,value){
+  if(document.body.classList.contains('view-mode'))return;
+  if(field==='porto'){
+    manualOrders[model][idx].porto=value?parseDate(value):null;
+  } else if(field==='battery'){
+    manualOrders[model][idx].batteryPorto=value?parseDate(value):null;
+  } else if(field==='splitKit'){
+    manualOrders[model][idx].splitKit=value;
+    if(!value) manualOrders[model][idx].batteryPorto=null;
+  } else {
+    const n=parseInt(value)||BATCH[model];
+    manualOrders[model][idx].qty=Math.max(BATCH[model],Math.round(n/BATCH[model])*BATCH[model]);
+  }
+  recalc();
+}
+function getManualOrders(model){
+  // Return valid orders (have porto date), sorted chronologically
+  return manualOrders[model]
+    .filter(o=>o.porto instanceof Date&&!isNaN(o.porto))
+    .sort((a,b)=>a.porto-b.porto);
+}
+
+function renderOrders(){
+  const MODEL_HDR_BG={"Spark EUV":MFG["Spark EUV"],"Captiva EV":MFG["Captiva EV"],"Captiva PHEV":MFG["Captiva PHEV"]};
+  let html=`<div class="orders-grid">`;
+  MODELS.forEach(m=>{
+    const orders=manualOrders[m];
+    const batch=BATCH[m];
+    html+=`<div class="order-card">
+      <div class="order-card-hdr" style="background:${MODEL_HDR_BG[m]}">
+        <span style="color:#fff">${m==="Spark EUV"?'🟢':''}${m==="Captiva EV"?'🔵':''}${m==="Captiva PHEV"?'🟠':''} ${m}</span>
+        <button class="add-btn" onclick="addOrder('${m}')">+ Adicionar</button>
+      </div>
+      <div class="order-card-body">
+        <div class="toggle-row${manualOnly[m]?' active':''}" onclick="toggleManualOnly('${m}')">
+          <input type="checkbox" id="only_${m.replace(/ /g,'_')}" ${manualOnly[m]?'checked':''} onclick="event.stopPropagation();toggleManualOnly('${m}')">
+          <label for="only_${m.replace(/ /g,'_')}">Usar APENAS ordens manuais — ignorar cálculo automático</label>
+        </div>
+        ${orders.length===0?`<div class="order-empty">Nenhuma ordem — recebimento automático</div>`:''}
+        ${orders.map((o,i)=>`
+          <div class="order-row">
+            <input type="date" value="${o.porto?o.porto.toISOString().slice(0,10):''}"
+              onchange="updateOrder('${m}',${i},'porto',this.value)"
+              title="Chegada das peças no porto"
+              style="border-color:${MBG[m]}">
+            <input type="number" value="${o.qty}" min="${batch}" step="${batch}"
+              onchange="updateOrder('${m}',${i},'qty',this.value)"
+              title="Múltiplo de ${batch} un">
+            <button class="del-btn" onclick="removeOrder('${m}',${i})">×</button>
+          </div>
+          <div style="margin:-2px 0 8px 0;padding:6px 8px;background:${o.splitKit?'#FFF8ED':'var(--bg)'};border-radius:5px;border:1px solid ${o.splitKit?'#F5C27A':'var(--border)'}">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;font-weight:700;color:${o.splitKit?'var(--amber)':'var(--muted)'}">
+              <input type="checkbox" ${o.splitKit?'checked':''}
+                onchange="updateOrder('${m}',${i},'splitKit',this.checked)"
+                style="accent-color:var(--amber)">
+              ⚡ Kit incompleto — baterias chegam em data diferente
+            </label>
+            ${o.splitKit?`<div style="margin-top:6px;display:flex;align-items:center;gap:8px">
+              <span style="font-size:10px;color:var(--amber);font-weight:600">🔋 Porto baterias:</span>
+              <input type="date" value="${o.batteryPorto?o.batteryPorto.toISOString().slice(0,10):''}"
+                onchange="updateOrder('${m}',${i},'battery',this.value)"
+                style="border:1px solid #F5C27A;border-radius:4px;padding:4px 6px;font-size:11px;font-family:'IBM Plex Mono',monospace;flex:1">
+            </div>`:''}
+          </div>`).join('')}
+        <div class="order-note">
+          📦 Lote mínimo: ${batch} un | Data = chegada no porto<br>
+          ℹ${manualOnly[m]?` <b style="color:var(--red)">Modo manual ativo: apenas as ordens acima serão usadas.</b>`
+            :` Ordens manuais viram os primeiros lotes. Demais calculados automaticamente.`}
+        </div>
+      </div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // Summary table of all manual orders
+  const allManual=[];
+  MODELS.forEach(m=>getManualOrders(m).forEach((o,i)=>allManual.push({model:m,idx:i+1,...o})));
+  allManual.sort((a,b)=>a.porto-b.porto);
+
+  if(allManual.length>0){
+    html+=`<div style="margin-top:4px"><div class="tscroll" style="max-height:220px"><table class="dt">
+      <thead><tr><th>#</th><th>Modelo</th><th>Porto peças</th><th>Porto baterias</th><th>Qtd</th><th>Obs</th></tr></thead>
+      <tbody>`;
+    allManual.forEach((o,i)=>{
+      const hasBat=o.splitKit&&o.batteryPorto;
+      html+=`<tr style="background:${i%2===0?'#F8FAFD':'#fff'}">
+        <td style="text-align:center;font-weight:700">${i+1}</td>
+        <td><span style="background:${MBG[o.model]};color:${MFG[o.model]};padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700">${o.model}</span></td>
+        <td style="font-weight:600">📅 ${fd(o.porto)}</td>
+        <td style="${hasBat?'color:var(--amber);font-weight:700':'color:var(--muted)'}">${hasBat?'🔋 '+fd(o.batteryPorto):'—'}</td>
+        <td style="background:${MBG[o.model]};color:${MFG[o.model]};font-weight:700">${o.qty} un</td>
+        <td style="font-size:10px;color:var(--muted)">${o.splitKit?'Kit incompleto':'Lote manual'}</td>
+      </tr>`;
+    });
+    html+=`</tbody></table></div></div>`;
+  }
+
+  document.getElementById('tab-orders').innerHTML=html;
+}
+
+function buildInputs(){
+  MODELS.forEach(m=>{
+    document.getElementById(IDS[m]).innerHTML=MOS.map(mo=>`
+      <div class="vol-month"><label>${MS[mo]}</label>
+        <input type="number" min="0" id="v_${m.replace(/ /g,'_')}_${mo}"
+               value="${DEF[m][mo]}" oninput="recalc()">
+      </div>`).join('');
+  });
+}
+const gv=(m,mo)=>parseInt(document.getElementById(`v_${m.replace(/ /g,'_')}_${mo}`)?.value||0)||0;
+const gp=id=>parseInt(document.getElementById(id)?.value||0)||0;
+
+// Read start-of-production date for a model (null = no restriction)
+function getStartDate(model){
+  if(model==="Spark EUV"){
+    const v=document.getElementById('start_spark')?.value;
+    return v?new Date(v):null;
+  }
+  if(model==="Captiva EV"){
+    const v=document.getElementById('start_captiva')?.value;
+    return v?new Date(v):null;
+  }
+  if(model==="Captiva PHEV"){
+    const v=document.getElementById('start_phev')?.value;
+    return v?new Date(v):null;
+  }
+  return null; // no restriction
+}
+
+// ── DAILY LINE OVERRIDES ─────────────────────────────────────────────────────
+// lineOverrides[dateKey] = {model -> nLines} — manually set line allocation for a day
+// Only models with an entry are overridden; others still use auto-allocation.
+const lineOverrides = {}; // {dk(date): {"Spark EUV": n, "Captiva EV": n, "Captiva PHEV": n}}
+
+function setLineOverride(dateKey, model, value){
+  if(document.body.classList.contains('view-mode'))return;
+  if(!lineOverrides[dateKey]) lineOverrides[dateKey]={};
+  const n=parseInt(value);
+  if(isNaN(n)||n<0) delete lineOverrides[dateKey][model];
+  else lineOverrides[dateKey][model]=n;
+  if(Object.keys(lineOverrides[dateKey]).length===0) delete lineOverrides[dateKey];
+  recalc();
+}
+function clearLineOverride(dateKey){
+  if(document.body.classList.contains('view-mode'))return;
+  delete lineOverrides[dateKey];
+  recalc();
+}
+
+
+const pd=s=>{const p=s.trim().split('/');return p.length<3?null:new Date(+p[2],+p[1]-1,+p[0]);};
+const parseDate=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const dk=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const ad=(d,n)=>{const r=new Date(d);r.setDate(r.getDate()+n);return r;};
+const db=(a,b)=>Math.round((b-a)/86400000);
+const fd=d=>d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+const fw=d=>["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"][d.getDay()];
+
+function getHols(){
+  const s=new Set();
+  [...BH,...document.getElementById('holidays').value.split('\n')]
+    .forEach(x=>{const d=pd(x);if(d)s.add(dk(d));});
+  return s;
+}
+// ── SATURDAY TOGGLES ─────────────────────────────────────────────────────────
+const saturdayWeeks = new Set();
+// ── OVERTIME DAYS ─────────────────────────────────────────────────────────────
+// overtimeDays: Set of date keys "YYYY-M-D" that have overtime scheduled
+const overtimeDays = new Set();
+
+function isoWeekKey(date){
+  const d=new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()));
+  const day=d.getUTCDay()||7;
+  d.setUTCDate(d.getUTCDate()+4-day);
+  const y=d.getUTCFullYear();
+  const w=Math.ceil((((d-new Date(Date.UTC(y,0,1)))/86400000)+1)/7);
+  return`${y}-W${String(w).padStart(2,'0')}`;
+}
+
+function toggleSaturday(wkKey){
+  if(document.body.classList.contains('view-mode'))return;
+  if(saturdayWeeks.has(wkKey)) saturdayWeeks.delete(wkKey);
+  else saturdayWeeks.add(wkKey);
+  recalc();
+}
+
+function toggleOvertime(dateKey){
+  if(document.body.classList.contains('view-mode'))return;
+  if(overtimeDays.has(dateKey)) overtimeDays.delete(dateKey);
+  else overtimeDays.add(dateKey);
+  recalc();
+}
+
+function getOvertimeMultiplier(date){
+  // Returns capacity multiplier for a given day
+  // Normal = 8.5h. With overtime_h extra hours: multiplier = (8.5 + ot) / 8.5
+  if(!overtimeDays.has(dk(date))) return 1;
+  const ot=parseFloat(document.getElementById('overtime_h')?.value)||2;
+  return (8.5 + ot) / 8.5;
+}
+
+function getSaturdayOfWeek(wkKey){
+  const [yr,wStr]=wkKey.split('-W');
+  const y=+yr,w=+wStr;
+  // Jan 4 is always in week 1
+  const jan4=new Date(Date.UTC(y,0,4));
+  const jan4day=jan4.getUTCDay()||7;
+  const weekStart=new Date(jan4.getTime()-((jan4day-1)*86400000)+((w-1)*7*86400000));
+  // Saturday = weekStart + 5 days
+  return new Date(weekStart.getTime()+5*86400000);
+}
+
+function wd(y,m,h){
+  const r=[];let d=new Date(y,m-1,1);
+  while(d.getMonth()===m-1){
+    const day=d.getDay();
+    const isSat=day===6;
+    const isSun=day===0;
+    if(!isSun&&!h.has(dk(d))){
+      if(!isSat||saturdayWeeks.has(isoWeekKey(d)))
+        r.push(new Date(d));
+    }
+    d=ad(d,1);
+  }return r;
+}
+function sd(y,m){
+  const r=[];let d=new Date(y,m-1,1);
+  while(d.getMonth()===m-1){if(d.getDay()===0)r.push(new Date(d));d=ad(d,1);}
+  return r;
+}
+
+function distDynamic(vols, wds, startDates, nLines, lineCapsInput, stockSchedule, overtimeMultipliers){
+  // lineCapsInput: either {model->number} (global) or array of {model->number} (per-day)
+  // overtimeMultipliers: optional array of per-day multipliers (1.0 = normal, >1 = overtime)
+  const getLineCaps = i => {
+    const base = Array.isArray(lineCapsInput) ? lineCapsInput[i] : lineCapsInput;
+    const mult = overtimeMultipliers ? (overtimeMultipliers[i] || 1) : 1;
+    if(mult === 1) return base;
+    return Object.fromEntries(Object.entries(base).map(([m,v])=>[m, v * mult]));
+  };
+
+  const n = wds.length;
+  const daily = Object.fromEntries(MODELS.map(m => [m, new Array(n).fill(0)]));
+  if (!n) return daily;
+
+  const rem = Object.fromEntries(MODELS.map(m => [m, vols[m]]));
+  // stockCurve[m][i] = cumulative qty received at plant by workday i
+  const stockCurve = {};
+  // Build cumulative NET stock curve per day for constrained models
+  // net_stock[i] = cumulative_received_by_day_i - cumulative_produced_by_day_i
+  // But since produced is what we're computing, we use a forward simulation instead:
+  // On each day, available = cumRecv_up_to_today - produced_so_far
+  // This is computed inline in the main loop using stockCurve as cumRecv only,
+  // and produced[] as the running produced total.
+  // stockCurve[m][i] = cumulative qty received at plant by end of workday i
+  if (stockSchedule) {
+    MODELS.forEach(m => {
+      if (!stockSchedule[m]) return;
+      const receipts = [...stockSchedule[m]].sort((a,b)=>a.plantDate-b.plantDate);
+      let cumStock = 0;
+      let ri = 0;
+      stockCurve[m] = wds.map(day => {
+        while (ri < receipts.length && receipts[ri].plantDate <= day) {
+          cumStock += receipts[ri].qty;
+          ri++;
+        }
+        return cumStock;
+      });
+    });
+  }
+
+  // Track how much has been produced so far per model (for stock constraint)
+  const produced = Object.fromEntries(MODELS.map(m => [m, 0]));
+
+  for (let i = 0; i < n; i++) {
+    const day = wds[i];
+    const lineCaps = getLineCaps(i); // caps for this specific day
+    const dayKey = dk(day);
+    const override = lineOverrides[dayKey]; // manual line allocation for this day
+
+    // Max producible per model today considering stock constraint
+    const stockCap = Object.fromEntries(MODELS.map(m => {
+      if (stockCurve[m]) {
+        return [m, Math.max(0, stockCurve[m][i] - produced[m])];
+      }
+      return [m, rem[m]]; // no constraint
+    }));
+
+    // Active models: started AND have remaining volume AND have stock available
+    const active = MODELS.filter(m => {
+      if (rem[m] <= 0) return false;
+      if (stockCap[m] <= 0) return false;
+      const sd = startDates[m];
+      if (sd && day < sd) return false;
+      return true;
+    });
+
+    if (active.length === 0) continue;
+
+    // If manual line override exists for this day, use it directly
+    if (override) {
+      active.forEach(m => {
+        const nL = override[m] !== undefined ? override[m] : 0;
+        const maxProd = Math.min(rem[m], stockCap[m], nL * lineCaps[m]);
+        const prod = Math.max(0, maxProd);
+        daily[m][i] = prod;
+        rem[m] -= prod;
+        produced[m] += prod;
+      });
+      continue;
+    }
+
+    // ── EDD-based auto allocation ──────────────────────────────────────────
+    // For each active model, compute urgency = how many units MUST be produced
+    // before the current open lot expires (lot.plant + maxLot days).
+    // Models with expiring lots get priority lines.
+    //
+    // We look at the FIFO lot queue: for each model, find the earliest open lot
+    // (arrived at plant <= today) and compute days remaining until its deadline.
+    // Urgency score = required_daily_rate_to_clear_lot_in_time.
+    // Models are ranked by urgency; lines assigned to highest urgency first.
+
+    const maxLot = gp('max_lot') || 22;
+
+    // Build lot queues: for each model, open lots sorted by plant arrival
+    // (pre-computed outside loop would be more efficient, but correctness first)
+    const urgency = Object.fromEntries(active.map(m => {
+      // Find lots that have arrived at plant by today and still have stock
+      const modelLots = window._lots ? (window._lots[m] || []) : [];
+      // Compute how much of this lot is still unconsumed:
+      // stock_available = cumRecv at today - produced[m] so far
+      const stockAvail = stockCurve[m] ? stockCap[m] : rem[m];
+
+      // Find earliest open lot
+      let earliestDeadline = Infinity;
+      let unitsInLot = 0;
+      for (const lot of modelLots) {
+        if (lot.plant > day) continue; // not arrived yet
+        if (!lot.lastConsumedDate || lot.lastConsumedDate >= day) {
+          // This lot is still open — when does it expire?
+          const deadline = new Date(lot.plant.getTime() + maxLot * 86400000);
+          const daysLeft = Math.max(1, db(day, deadline));
+          if (deadline.getTime() < earliestDeadline) {
+            earliestDeadline = deadline.getTime();
+            unitsInLot = lot.qty; // approximate — use lot qty as urgency proxy
+          }
+        }
+      }
+
+      if (earliestDeadline === Infinity) {
+        // No active lot — use remaining volume as urgency
+        return [m, rem[m] > 0 ? 1 : 0];
+      }
+
+      const daysLeft = Math.max(1, Math.round((earliestDeadline - day.getTime()) / 86400000));
+      // Urgency = units of stock / days remaining → how many units/day needed minimum
+      const minRate = stockAvail / daysLeft;
+      return [m, minRate];
+    }));
+
+    // Sort active models by urgency descending
+    const sortedByUrgency = [...active].sort((a, b) => urgency[b] - urgency[a]);
+
+    // Allocate lines greedily: most urgent model fills its needs first
+    const floors = Object.fromEntries(active.map(m => [m, 0]));
+    let linesLeft = nLines;
+
+    // First pass: give each model minimum lines to meet urgency rate
+    for (const m of sortedByUrgency) {
+      if (linesLeft <= 0) break;
+      const minUnitsNeeded = Math.min(rem[m], stockCap[m]);
+      if (minUnitsNeeded <= 0) continue;
+      // How many lines to produce at urgency rate?
+      const linesForUrgency = Math.ceil(urgency[m] / lineCaps[m]);
+      const linesGiven = Math.min(linesLeft, Math.max(1, linesForUrgency));
+      floors[m] = linesGiven;
+      linesLeft -= linesGiven;
+    }
+
+    // Second pass: distribute remaining lines to models that can use them
+    // (proportional to remaining volume among those with capacity)
+    if (linesLeft > 0) {
+      const canUseMore = sortedByUrgency.filter(m =>
+        floors[m] * lineCaps[m] < Math.min(rem[m], stockCap[m])
+      );
+      if (canUseMore.length > 0) {
+        const totalRem2 = canUseMore.reduce((s, m) => s + rem[m], 0);
+        for (const m of canUseMore) {
+          if (linesLeft <= 0) break;
+          const share = Math.round(linesLeft * rem[m] / totalRem2);
+          const add = Math.max(0, Math.min(linesLeft, share));
+          floors[m] += add;
+          linesLeft -= add;
+        }
+        // Any remaining lines go to most urgent
+        if (linesLeft > 0 && canUseMore.length > 0) {
+          floors[canUseMore[0]] += linesLeft;
+        }
+      }
+    }
+
+    // Ensure total lines <= nLines
+    const totalAssigned = active.reduce((s, m) => s + floors[m], 0);
+    if (totalAssigned > nLines) {
+      // Trim from least urgent
+      let excess = totalAssigned - nLines;
+      for (const m of [...sortedByUrgency].reverse()) {
+        if (excess <= 0) break;
+        const trim = Math.min(floors[m], excess);
+        floors[m] -= trim;
+        excess -= trim;
+      }
+    }
+
+    // Daily production = lines * cap, capped at remaining AND stock available
+    const plan = Object.fromEntries(active.map(m => [m, Math.min(rem[m], stockCap[m], floors[m] * lineCaps[m])]));
+
+    // Redistribute spare lines
+    let changed = true;
+    while (changed) {
+      changed = false;
+      active.forEach(m => {
+        const used = plan[m] > 0 ? Math.ceil(plan[m] / lineCaps[m]) : 0;
+        const spare = floors[m] - used;
+        if (spare > 0) {
+          floors[m] = used;
+          const others = active.filter(o => o !== m && rem[o] - plan[o] > 0 && stockCap[o] - plan[o] > 0);
+          if (others.length > 0) {
+            const best = others.reduce((a, b) => urgency[b] > urgency[a] ? b : a);
+            const extra = Math.min(spare * lineCaps[best], rem[best] - plan[best], stockCap[best] - plan[best]);
+            if (extra > 0) {
+              floors[best] += spare;
+              plan[best] = Math.min(rem[best], stockCap[best], floors[best] * lineCaps[best]);
+              changed = true;
+            }
+          }
+        }
+      });
+    }
+
+    // Apply
+    active.forEach(m => {
+      daily[m][i] = plan[m];
+      rem[m] -= plan[m];
+      produced[m] += plan[m];
+    });
+  }
+
+  // Distribute remaining volume only for non-stock-constrained models
+  MODELS.forEach(m => {
+    if (stockCurve[m]) return; // don't push extra for stock-constrained models
+    let lft = rem[m];
+    if (lft <= 0) return;
+    for (let i = 0; i < n && lft > 0; i++) {
+      const day = wds[i];
+      const lineCaps = getLineCaps(i);
+      const sd = startDates[m];
+      if (sd && day < sd) continue;
+      const usedLines = MODELS.filter(o => o !== m).reduce((s, o) => {
+        return s + (daily[o][i] > 0 ? Math.ceil(daily[o][i] / lineCaps[o]) : 0);
+      }, 0);
+      const freeLines = Math.max(0, nLines - usedLines);
+      const cap = freeLines * lineCaps[m];
+      const add = Math.min(lft, cap);
+      daily[m][i] += add;
+      lft -= add;
+    }
+  });
+
+  return daily;
+}
+
+// Compute daily line allocation summary for display
+function computeLineAlloc(wds, daily, startDates, nLines, lineCapsInput) {
+  const getLineCaps = i => Array.isArray(lineCapsInput) ? lineCapsInput[i] : lineCapsInput;
+  return wds.map((day, i) => {
+    const lineCaps = getLineCaps(i);
+    const alloc = {};
+    const dayKey = dk(day);
+    const isOverride = !!lineOverrides[dayKey];
+    MODELS.forEach(m => {
+      alloc[m] = daily[m][i] > 0 ? Math.ceil(daily[m][i] / lineCaps[m]) : 0;
+    });
+    // Normalize so sum <= nLines
+    const total = MODELS.reduce((s, m) => s + alloc[m], 0);
+    if (total > nLines) {
+      // Scale down proportionally (shouldn't happen if distDynamic is correct)
+      MODELS.forEach(m => { alloc[m] = Math.floor(alloc[m] * nLines / total); });
+    }
+    alloc._total = MODELS.reduce((s, m) => s + alloc[m], 0);
+    alloc._free = nLines - alloc._total;
+    alloc._override = isOverride;
+    alloc._dayKey = dayKey;
+    return alloc;
+  });
+}
+
+// ── ALGORITHM: Backward batch assignment with manual order support ────────────
+function buildReceipts(allWds,allSuns,clearance,maxLot){
+  const N=allWds.length;
+  const result={};
+
+  MODELS.forEach(model=>{
+    const batch=BATCH[model];
+    const cons=allWds.map(w=>w.consume[model]);
+    const totalProd=cons.reduce((s,c)=>s+c,0);
+    if(!totalProd){result[model]=[];return;}
+
+    const pre=new Array(N+1).fill(0);
+    for(let i=0;i<N;i++)pre[i+1]=pre[i]+cons[i];
+    const wiExceeds=units=>{for(let i=0;i<N;i++)if(pre[i+1]>units)return i;return N-1;};
+
+    // ── Manual orders: fixed lots that come first ──────────────────────────
+    const manual=getManualOrders(model); // [{porto, qty}] sorted by porto
+    const manualTotal=manual.reduce((s,o)=>s+o.qty,0);
+
+
+    // Insert manual orders — each order is stored separately (not merged) to preserve battery dates
+    // Use a list instead of Map to support multiple orders on same porto date
+    const manualPlanList = []; // [{porto, qty, manual:true, batteryPorto, splitKit}]
+    manual.forEach(o=>{
+      const batteryPorto = o.splitKit && o.batteryPorto instanceof Date ? o.batteryPorto : null;
+      manualPlanList.push({porto:o.porto, qty:o.qty, manual:true,
+                           splitKit:!!o.splitKit, batteryPorto});
+    });
+
+    // If manualOnly: skip auto-calculation entirely
+    if(manualOnly[model]){
+      const lots=[];
+      manualPlanList.forEach(o=>{
+        const kitPlant=ad(o.porto,clearance);
+        const batteryPlant=o.splitKit&&o.batteryPorto?ad(o.batteryPorto,clearance):null;
+        // Production can only start when BOTH parts have arrived
+        const effectivePlant=batteryPlant&&batteryPlant>kitPlant?batteryPlant:kitPlant;
+        lots.push({porto:o.porto, plant:effectivePlant, kitPlant, batteryPlant,
+                   batteryPorto: o.batteryPorto||null,
+                   qty:o.qty, manual:true, splitKit:o.splitKit,
+                   firstCons:null,lastCons:null,
+                   days_kit:null,days_battery:null,days_porto:null,
+                   over:false,over_battery:false,warn:false});
+      });
+      lots.sort((a,b)=>a.porto-b.porto);
+      let ci=0,rem=lots.length?lots[0].qty:0;
+      for(const wdObj of allWds){
+        let c=wdObj.consume[model];
+        while(c>0&&ci<lots.length){
+          if(wdObj.date<lots[ci].plant)break;
+          if(!lots[ci].firstCons)lots[ci].firstCons=wdObj.date;
+          const take=Math.min(c,rem);c-=take;rem-=take;
+          if(rem<=0){
+            lots[ci].lastCons=wdObj.date;
+            lots[ci].days_porto=db(lots[ci].porto,wdObj.date);
+            lots[ci].days_kit=db(lots[ci].kitPlant,wdObj.date);
+            // Battery: days from battery porto (not plant) to last consumption
+            lots[ci].days_battery=lots[ci].batteryPorto?db(lots[ci].batteryPorto,wdObj.date):null;
+            const overMain=lots[ci].days_porto>maxLot;
+            const overBat=lots[ci].days_battery!=null&&lots[ci].days_battery>maxLot;
+            lots[ci].over=overMain||overBat;
+            lots[ci].over_battery=overBat;
+            lots[ci].warn=!lots[ci].over&&(lots[ci].days_porto>=18||(lots[ci].days_battery!=null&&lots[ci].days_battery>=18));
+            ci++;if(ci<lots.length)rem=lots[ci].qty;
+          }
+        }
+      }
+      lots.forEach((l,i)=>l.lotNum=i+1);
+      result[model]=lots;
+      return;
+    }
+
+    // Auto-assign remaining production (units after manual coverage)
+    const remainingProd=Math.max(0,totalProd-manualTotal);
+    const nAutoBatches=Math.ceil(remainingProd/batch);
+    const autoPlanList=[];  // each entry = one individual lot
+
+    for(let k=0;k<nAutoBatches;k++){
+      const startUnit=manualTotal+k*batch;
+      if(startUnit>=totalProd)break;
+      const firstWi=wiExceeds(startUnit);
+      const firstConsDate=allWds[firstWi].date;
+      let porto=null;
+      for(let si=allSuns.length-1;si>=0;si--){
+        if(ad(allSuns[si],clearance)<=firstConsDate){porto=allSuns[si];break;}
+      }
+      if(!porto)porto=allSuns[0];
+      autoPlanList.push({porto,qty:batch});
+    }
+
+    // Build lots: manual orders first (with splitKit support), then auto
+    const lots=[];
+    // Manual lots (preserve individual battery dates)
+    manualPlanList.forEach(o=>{
+      const kitPlant=ad(o.porto,clearance);
+      const batteryPlant=o.splitKit&&o.batteryPorto?ad(o.batteryPorto,clearance):null;
+      const effectivePlant=batteryPlant&&batteryPlant>kitPlant?batteryPlant:kitPlant;
+      lots.push({porto:o.porto,plant:effectivePlant,kitPlant,batteryPlant,
+                 batteryPorto:o.batteryPorto||null,
+                 qty:o.qty,manual:true,splitKit:o.splitKit,
+                 firstCons:null,lastCons:null,
+                 days_kit:null,days_battery:null,days_porto:null,
+                 over:false,over_battery:false,warn:false});
+    });
+    // Auto lots — each batch is its own independent lot
+    autoPlanList.forEach(o=>{
+      const kitPlant=ad(o.porto,clearance);
+      lots.push({porto:o.porto,plant:kitPlant,kitPlant,batteryPlant:null,
+                 qty:o.qty,manual:false,splitKit:false,
+                 firstCons:null,lastCons:null,
+                 days_kit:null,days_battery:null,days_porto:null,
+                 over:false,over_battery:false,warn:false});
+    });
+    lots.sort((a,b)=>a.porto-b.porto);
+
+    // FIFO lot tracking
+    let ci=0,rem=lots.length?lots[0].qty:0;
+    for(const wdObj of allWds){
+      let c=wdObj.consume[model];
+      while(c>0&&ci<lots.length){
+        if(wdObj.date<lots[ci].plant)break;
+        if(!lots[ci].firstCons)lots[ci].firstCons=wdObj.date;
+        const take=Math.min(c,rem);c-=take;rem-=take;
+        if(rem<=0){
+          lots[ci].lastCons=wdObj.date;
+          lots[ci].days_porto=db(lots[ci].porto,wdObj.date);
+          lots[ci].days_kit=db(lots[ci].kitPlant,wdObj.date);
+          lots[ci].days_battery=lots[ci].batteryPorto?db(lots[ci].batteryPorto,wdObj.date):null;
+          const overMain=lots[ci].days_porto>maxLot;
+          const overBat=lots[ci].days_battery!=null&&lots[ci].days_battery>maxLot;
+          lots[ci].over=overMain||overBat;
+          lots[ci].over_battery=overBat;
+          lots[ci].warn=!lots[ci].over&&(lots[ci].days_porto>=18||(lots[ci].days_battery!=null&&lots[ci].days_battery>=18));
+          ci++;if(ci<lots.length)rem=lots[ci].qty;
+        }
+      }
+    }
+    lots.forEach((l,i)=>l.lotNum=i+1);
+    result[model]=lots;
+  });
+  return result;
+}
+
+function recalc(){
+  const hols=getHols();
+  const clearance=gp('clearance');
+  const maxLot=gp('max_lot')||22;
+  const nLines=gp('n_lines')||5;
+  const startDates=Object.fromEntries(MODELS.map(m=>[m,getStartDate(m)]));
+
+  const data={};
+  const allWds=[];
+  const allSuns=[];
+  const capWarns=[];
+
+  const allWdsByMo={};
+  MOS.forEach(mo=>{
+    allWdsByMo[mo]=wd(Y,mo,hols);
+    sd(Y,mo).forEach(s=>allSuns.push(s));
+  });
+  allSuns.sort((a,b)=>a-b);
+
+  const globalWds=MOS.flatMap(mo=>allWdsByMo[mo]);
+  const lineCapsPerDay=MOS.flatMap(mo=>allWdsByMo[mo].map(()=>getCaps(mo)));
+
+  const globalVols=Object.fromEntries(MODELS.map(m=>{
+    const planned=MOS.reduce((s,mo)=>s+gv(m,mo),0);
+    if(manualOnly[m]){
+      const manualTotal=getManualOrders(m).reduce((s,o)=>s+o.qty,0);
+      return[m,Math.min(planned,manualTotal)];
+    }
+    return[m,planned];
+  }));
+
+  const stockSchedule={};
+  MODELS.forEach(m=>{
+    if(!manualOnly[m])return;
+    const orders=getManualOrders(m);
+    if(!orders.length){stockSchedule[m]=[];return;}
+    stockSchedule[m]=orders.map(o=>{
+      const kitPlant=ad(o.porto,clearance);
+      const batteryPlant=o.splitKit&&o.batteryPorto instanceof Date?ad(o.batteryPorto,clearance):null;
+      const effectivePlant=batteryPlant&&batteryPlant>kitPlant?batteryPlant:kitPlant;
+      return{plantDate:effectivePlant,qty:o.qty};
+    });
+  });
+
+  const globalDaily=distDynamic(globalVols,globalWds,startDates,nLines,lineCapsPerDay,stockSchedule,
+    globalWds.map(d=>getOvertimeMultiplier(d)));
+  const lineAllocArr=computeLineAlloc(globalWds,globalDaily,startDates,nLines,lineCapsPerDay);
+
+  MOS.forEach(mo=>{
+    const wds2=allWdsByMo[mo];
+    const suns=sd(Y,mo);
+    const vols=Object.fromEntries(MODELS.map(m=>[m,gv(m,mo)]));
+    const caps=getCaps(mo);
+    const maxPoss=wds2.length*nLines*Math.max(...MODELS.map(m=>caps[m]));
+    const totalVol=MODELS.reduce((s,m)=>s+vols[m],0);
+    if(totalVol>maxPoss)capWarns.push(`${MN[mo]}: ${totalVol} un > cap. máxima ${maxPoss} un`);
+    data[mo]={wds:wds2,suns,vols,recv:Object.fromEntries(MODELS.map(m=>[m,[]]))};
+  });
+
+  let globalWdIdx=0;
+  MOS.forEach(mo=>{
+    const wds2=allWdsByMo[mo];
+    wds2.forEach((_,i)=>{
+      const gi=globalWdIdx+i;
+      const consume=Object.fromEntries(MODELS.map(m=>[m,globalDaily[m][gi]]));
+      const lineAlloc=lineAllocArr[gi];
+      const otMult=getOvertimeMultiplier(globalWds[gi]);
+      allWds.push({date:globalWds[gi],mo,consume,lineAlloc,otMult,
+                   vols:data[mo].vols,total:MODELS.reduce((s,m)=>s+consume[m],0)});
+    });
+    globalWdIdx+=wds2.length;
+  });
+
+  const lots=buildReceipts(allWds,allSuns,clearance,maxLot);
+
+  MOS.forEach(mo=>{
+    if(!data[mo])return;
+    const first=new Date(Y,mo-1,1).getTime();
+    const last=new Date(Y,mo,0).getTime()+86400000;
+    MODELS.forEach(m=>{
+      const recvMap=new Map();
+      lots[m].forEach(l=>{
+        if(l.porto.getTime()>=first&&l.porto.getTime()<last)
+          recvMap.set(l.porto.getTime(),(recvMap.get(l.porto.getTime())||0)+l.qty);
+      });
+      data[mo].recv[m]=allSuns
+        .filter(s=>s.getTime()>=first&&s.getTime()<last)
+        .map(s=>({date:s,qty:recvMap.get(s.getTime())||0}));
+    });
+  });
+
+  const acEl=document.getElementById('al-cap');
+  if(capWarns.length){acEl.className='alert alert-cap show';document.getElementById('al-cap-msg').innerHTML=capWarns.join(' | ');}
+  else acEl.className='alert alert-cap';
+  const ov=MODELS.reduce((s,m)=>s+lots[m].filter(l=>l.over).length,0);
+  const aiEl=document.getElementById('al-info');
+  if(ov>0){
+    aiEl.className='alert alert-info show';
+    document.getElementById('al-info-msg').innerHTML=
+      `<b>${ov} lote(s)</b> excedem ${maxLot} dias (porto→último consumo). O algoritmo já está no mínimo possível dado o volume e capacidade.`;
+  } else aiEl.className='alert alert-info';
+
+  window._data=data;window._lots=lots;window._allWds=allWds;window._allSuns=allSuns;
+  window._params={clearance,maxLot,nLines,lineCapsPerDay};
+
+  renderKPIs(data,lots,nLines,lineCapsPerDay,maxLot);
+  renderRecv(data,allSuns,lots);
+  renderLots(lots,maxLot);
+  renderOrders();
+  renderCaps();
+  renderSats();
+  renderCal(allWds,nLines,lineCapsPerDay);
+  renderLines(allWds,nLines,lineCapsPerDay);
+  renderContainers();
+  renderDemurrage();
+  renderPortoStorage();
+  renderFOB();
+  renderDash(data,lots);
+}
+
+function renderSats(){
+  // Generate all ISO weeks covering May-Dec of Y
+  const weeks=[];
+  const seen=new Set();
+  const hols=getHols();
+  MOS.forEach(mo=>{
+    const wds2=wd(Y,mo,hols); // uses current saturdayWeeks — just need all days
+    // Get all dates in this month including saturdays
+    let d=new Date(Y,mo-1,1);
+    while(d.getMonth()===mo-1){
+      const key=isoWeekKey(d);
+      if(!seen.has(key)){
+        seen.add(key);
+        const sat=getSaturdayOfWeek(key);
+        weeks.push({key,sat,mo});
+      }
+      d=ad(d,1);
+    }
+  });
+
+  // Group by month
+  let html=`<div style="margin-bottom:10px;font-size:12px;color:var(--muted)">
+    Marque as semanas com sábado trabalhado. O sábado será incluído como dia útil no calendário e na distribuição de produção.
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">`;
+
+  let prevMo=null;
+  weeks.forEach(({key,sat,mo})=>{
+    if(mo!==prevMo){
+      if(prevMo!==null) html+=`</div></div>`;
+      html+=`<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        <div style="background:var(--navy);color:#fff;padding:7px 12px;font-size:11px;font-weight:700">${MN[mo]} ${Y}</div>
+        <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px">`;
+      prevMo=mo;
+    }
+    const checked=saturdayWeeks.has(key);
+    const satStr=sat.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+    const [,wNum]=key.split('-W');
+    html+=`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;
+                  padding:5px 8px;border-radius:5px;border:1px solid ${checked?'var(--teal)':'var(--border)'};
+                  background:${checked?'#D6F0EE':'#F8FAFD'};user-select:none">
+      <input type="checkbox" ${checked?'checked':''} onchange="toggleSaturday('${key}')"
+             style="accent-color:var(--teal);width:14px;height:14px">
+      <span style="font-weight:700;color:var(--navy)">Semana ${wNum}</span>
+      <span style="color:var(--muted);font-size:10px">Sáb ${satStr}</span>
+      ${checked?'<span style="margin-left:auto;font-size:10px;color:var(--teal);font-weight:700">+1 dia</span>':''}
+    </label>`;
+  });
+  if(prevMo!==null) html+=`</div></div>`;
+  html+=`</div>
+
+  <div style="margin-top:18px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--navy)">
+    ⏰ Dias com Hora Extra
+  </div>
+  <div style="margin-bottom:10px;font-size:12px;color:var(--muted)">
+    Marque os dias úteis com hora extra. A produção desse dia é multiplicada por <b>(8,5 + HE) / 8,5</b>,
+    onde HE = horas extras configuradas no painel superior.
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">`;
+
+  // Overtime days grid — grouped by month
+  const hols2=getHols();
+  prevMo=null;
+  MOS.forEach(mo=>{
+    const wds2=wd(Y,mo,hols2);
+    if(!wds2.length)return;
+    const otH=parseFloat(document.getElementById('overtime_h')?.value)||2;
+    const mult=((8.5+otH)/8.5).toFixed(3);
+    if(mo!==prevMo){
+      if(prevMo!==null) html+=`</div></div>`;
+      html+=`<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        <div style="background:#2E4D7B;color:#fff;padding:7px 12px;font-size:11px;font-weight:700">${MN[mo]} ${Y} — ×${mult}</div>
+        <div style="padding:8px 12px;display:flex;flex-direction:column;gap:5px">`;
+      prevMo=mo;
+    }
+    wds2.forEach(d=>{
+      const key=dk(d);
+      const checked=overtimeDays.has(key);
+      const isSat=d.getDay()===6;
+      html+=`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;
+                    padding:4px 8px;border-radius:5px;border:1px solid ${checked?'#2E4D7B':'var(--border)'};
+                    background:${checked?'#EBF4FD':'#F8FAFD'};user-select:none">
+        <input type="checkbox" ${checked?'checked':''} onchange="toggleOvertime('${key}')"
+               style="accent-color:#2E4D7B;width:14px;height:14px">
+        <span style="font-weight:700;color:var(--navy)">${d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</span>
+        <span style="color:var(--muted);font-size:10px">${fw(d)}${isSat?' 🔶':''}</span>
+        ${checked?`<span style="margin-left:auto;font-size:10px;color:#2E4D7B;font-weight:700">×${mult}</span>`:''}
+      </label>`;
+    });
+  });
+  if(prevMo!==null) html+=`</div></div>`;
+  html+=`</div>`;
+  document.getElementById('tab-sats').innerHTML=html;
+}
+
+
+
+function renderKPIs(data,lots,nLines,lineCapsInput,maxLot){
+  const tp=MOS.reduce((s,mo)=>s+(data[mo]?MODELS.reduce((ss,m)=>ss+data[mo].vols[m],0):0),0);
+  const td=MOS.reduce((s,mo)=>s+(data[mo]?data[mo].wds.length:0),0);
+  const tl=MODELS.reduce((s,m)=>s+lots[m].length,0);
+  const ov=MODELS.reduce((s,m)=>s+lots[m].filter(l=>l.over).length,0);
+  const tr=MODELS.reduce((s,m)=>s+lots[m].reduce((ss,l)=>ss+l.qty,0),0);
+  const nd=MOS.reduce((s,mo)=>s+(data[mo]?data[mo].suns.length:0),0);
+  document.getElementById('kpis').innerHTML=[
+    ['Unid. Planejadas',tp.toLocaleString('pt-BR'),'var(--navy)'],
+    ['Total Recebido',tr.toLocaleString('pt-BR'),'var(--navy)'],
+    ['Dias Úteis',td,'var(--navy)'],
+    ['Domingos',nd,'var(--navy)'],
+    ['Lotes no Período',tl,'var(--navy)'],
+    ['Lotes >'+maxLot+'d',ov,ov>0?'var(--red)':'var(--teal)'],
+  ].map(([l,v,c])=>`<div class="kpi"><div class="val" style="color:${c}">${v}</div><div class="lbl">${l}</div></div>`).join('');
+}
+
+function renderRecv(data,allSuns,lots){
+  const byPorto=new Map();
+  MODELS.forEach(m=>lots[m].forEach(l=>{
+    const k=l.porto.getTime();
+    if(!byPorto.has(k))byPorto.set(k,{porto:l.porto,models:{}});
+    const mo=l.porto.getMonth()+1;
+    byPorto.get(k).mo=mo;
+    byPorto.get(k).models[m]=(byPorto.get(k).models[m]||0)+l.qty;
+  }));
+  const rows=[...byPorto.values()].sort((a,b)=>a.porto-b.porto);
+  const clearance=gp('clearance');
+  let html=`<div class="tscroll"><table class="dt"><thead><tr>
+    <th>Porto (Domingo)</th><th>Planta (chegada)</th><th>Mês porto</th>
+    <th style="color:#7ECDC6">Spark EUV</th>
+    <th style="color:#90BEF0">Captiva EV</th>
+    <th style="color:#F5C27A">Captiva PHEV</th>
+    <th>Total</th><th>Lotes</th>
+  </tr></thead><tbody>`;
+  let prevMo=null;
+  for(const row of rows){
+    const mo=row.porto.getMonth()+1;
+    const plant=ad(row.porto,clearance);
+    if(mo!==prevMo){html+=`<tr class="mhdr"><td colspan="8">▌ ${MN[mo].toUpperCase()} ${Y} — porto</td></tr>`;prevMo=mo;}
+    const tot=MODELS.reduce((s,m)=>s+(row.models[m]||0),0);
+    const bStr=MODELS.map(m=>row.models[m]?`${row.models[m]/BATCH[m]}×${BATCH[m]}`:'').filter(Boolean).join(' + ');
+    html+=`<tr>
+      <td style="font-weight:600">📅 ${fd(row.porto)} (Dom)</td>
+      <td style="font-weight:600;color:var(--teal)">🏭 ${fd(plant)}</td>
+      <td style="color:var(--muted)">${MN[mo]}</td>
+      ${MODELS.map(m=>`<td style="background:${row.models[m]?MBG[m]:'transparent'};color:${row.models[m]?MFG[m]:'var(--muted)'};font-weight:${row.models[m]?700:400}">${row.models[m]?row.models[m]+' un':'—'}</td>`).join('')}
+      <td style="font-weight:700">${tot}</td>
+      <td style="font-size:10px;color:var(--muted)">${bStr}</td>
+    </tr>`;
+  }
+  const gt=MODELS.reduce((s,m)=>s+lots[m].reduce((ss,l)=>ss+l.qty,0),0);
+  html+=`<tr class="subr"><td colspan="3">TOTAL</td>
+    ${MODELS.map(m=>`<td>${lots[m].reduce((s,l)=>s+l.qty,0)}</td>`).join('')}
+    <td>${gt}</td><td></td></tr>
+  </tbody></table></div>
+  <p style="font-size:10px;color:var(--muted);margin-top:8px">
+    <b>Porto</b> = data de saída no porto. <b>Planta</b> = porto + ${clearance} dias de desembaraço.
+  </p>`;
+  document.getElementById('tab-recv').innerHTML=html;
+}
+
+function renderLots(lots,maxLot){
+  const ov=MODELS.reduce((s,m)=>s+lots[m].filter(l=>l.over).length,0);
+  const wn=MODELS.reduce((s,m)=>s+lots[m].filter(l=>l.warn).length,0);
+  const ok=MODELS.reduce((s,m)=>s+lots[m].filter(l=>!l.over&&!l.warn&&l.lastCons).length,0);
+  const tot=MODELS.reduce((s,m)=>s+lots[m].length,0);
+
+  // Pre-compute FIFO consumption per lot (same as renderDemurrage)
+  const allWds=window._allWds||[];
+  const lotConsumption={};
+  MODELS.forEach(m=>{
+    const ml=lots[m];
+    if(!ml.length){lotConsumption[m]=[];return;}
+    const lotRems=ml.map(l=>l.qty);
+    const byLot=ml.map(()=>new Array(allWds.length).fill(0));
+    let ci=0;
+    allWds.forEach((wd,wi)=>{
+      let tp=wd.consume[m];
+      while(tp>0&&ci<ml.length){
+        if(wd.date<=ml[ci].plant) break;
+        const take=Math.min(tp,lotRems[ci]);
+        byLot[ci][wi]=take;lotRems[ci]-=take;tp-=take;
+        if(lotRems[ci]<=0)ci++;
+      }
+    });
+    lotConsumption[m]=byLot;
+  });
+
+  // For each over-lot, compute stockStart on first demurrage day
+  const demStockStart={};
+  MODELS.forEach(m=>{
+    lots[m].forEach((lot,li)=>{
+      if(!lot.over||!lot.lastCons)return;
+      const deadline=ad(lot.porto,maxLot);
+      const plantDate=lot.kitPlant||lot.plant;
+      const ca=lotConsumption[m][li]||[];
+      let rem=lot.qty;
+      let firstDemStock=null;
+      allWds.forEach((wd,wi)=>{
+        if(wd.date<=plantDate)return;
+        const stockStart=rem;
+        rem=Math.max(0,rem-(ca[wi]||0));
+        if(firstDemStock===null&&wd.date>deadline){
+          firstDemStock=stockStart;
+        }
+      });
+      demStockStart[`${m}_${lot.lotNum}`]=firstDemStock;
+    });
+  });
+
+  const lc=lot=>{
+    if(!lot)return`<td colspan="5" style="background:#F8FAFD;color:var(--muted)">—</td>`;
+    const modelBg=MBG[lot.model||MODELS[0]];
+    const modelFg=MFG[lot.model||MODELS[0]];
+    const d=lot.days_porto;
+    const dBatPorto=lot.batteryPorto&&lot.lastCons?db(lot.batteryPorto,lot.lastCons)+1:null;
+    const diff=d!=null?d-maxLot:null;
+    const overMain=d!=null&&d>maxLot;
+    const overBat=dBatPorto!=null&&dBatPorto>maxLot;
+    const isOver=overMain||overBat;
+    const isWarn=!isOver&&(d!=null&&d>=18||(dBatPorto!=null&&dBatPorto>=18));
+    let rs='',ds=`color:var(--teal);font-weight:700`,ic='✅',lc2=`color:var(--teal)`;
+    if(isOver){rs='background:#FFF0EE';ds=`color:var(--red);font-weight:700`;ic='🔴';lc2=`color:var(--red);font-weight:700`;}
+    else if(isWarn){rs='background:#FFFBF0';ds=`color:var(--orange);font-weight:700`;ic='⚠';lc2=`color:var(--orange);font-weight:700`;}
+    const plant=lot.kitPlant||ad(lot.porto,gp('clearance'));
+    const ls=diff!=null?(diff<=0?`${diff}d`:`+${diff}d`):'—';
+    const manualBadge=lot.manual?` <span style="background:#E8EDF5;color:var(--navy);font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700">📌</span>`:'';
+    const batInfo=lot.splitKit&&lot.batteryPorto
+      ?`<br><span style="font-size:9px;color:${overBat?'var(--red)':'var(--amber)'}">🔋 porto: ${fd(lot.batteryPorto)} · ${dBatPorto??'?'}d${overBat?' ⚠':''}</span>`:'';
+    // Demurrage stock badge: show stock that needed to be absorbed to avoid demurrage
+    const demKey=`${lot.model}_${lot.lotNum}`;
+    const demStk=isOver&&demStockStart[demKey]!=null
+      ?`<br><span style="font-size:9px;background:var(--red);color:#fff;padding:1px 5px;border-radius:3px;font-weight:700" title="Estoque no 1º dia de demurrage — precisava ser absorvido">⚠ ${demStockStart[demKey]} un pendentes</span>`
+      :'';
+    return`
+      <td style="${rs};font-size:10px">📅 ${fd(lot.porto)}${manualBadge}${batInfo}${demStk}</td>
+      <td style="${rs};color:var(--teal);font-size:10px">🏭 ${fd(plant)}</td>
+      <td style="${rs};background:${modelBg};color:${modelFg};font-weight:700;text-align:center">${lot.qty}</td>
+      <td style="${rs};${ds};text-align:center;font-size:13px">${d??'—'}</td>
+      <td style="${rs};${lc2};text-align:center;font-size:11px">${ic} ${ls}</td>`;
+  };
+  const maxL=Math.max(...MODELS.map(m=>lots[m].length),1);
+  let html=`<div class="sbar">
+    <span style="font-size:11px;font-weight:600;color:var(--muted)">${tot} lotes:</span>
+    <span class="sc sc-ok">✅ OK: ${ok}</span>
+    <span class="sc sc-w">⚠ Atenção (18–${maxLot}d): ${wn}</span>
+    <span class="sc sc-o">🔴 Excedido (>${maxLot}d): ${ov}</span>
+  </div>
+  <div class="tscroll"><table class="dt" style="min-width:900px"><thead>
+    <tr>
+      <th rowspan="2">#</th>
+      <th colspan="5" style="background:#0B7A6E;border-right:2px solid #fff">🟢 Spark EUV (lote ${BATCH["Spark EUV"]} un)</th>
+      <th colspan="5" style="background:#1A4F8C;border-right:2px solid #fff">🔵 Captiva EV (lote ${BATCH["Captiva EV"]} un)</th>
+      <th colspan="5" style="background:#A85A00">🟠 Captiva PHEV (lote ${BATCH["Captiva PHEV"]} un)</th>
+    </tr>
+    <tr>${['#7ECDC6','#90BEF0','#F5C27A'].flatMap(c=>
+      ['Porto','Planta','Qtd','Dias porto→fim','Δ Lim.'].map(l=>`<th style="background:var(--navy);color:${c};font-size:8px">${l}</th>`)
+    ).join('')}</tr>
+  </thead><tbody>`;
+  for(let i=0;i<maxL;i++){
+    const row=MODELS.map(m=>lots[m][i]?{...lots[m][i],model:m}:null);
+    const aO=row.some(l=>l?.over),aW=row.some(l=>l?.warn);
+    const bg=aO?'#FFF8F8':aW?'#FFFDF5':i%2===0?'#F8FAFD':'#fff';
+    html+=`<tr style="background:${bg}"><td style="font-weight:700;text-align:center;background:#E8EDF5">${i+1}</td>${row.map(l=>lc(l)).join('')}</tr>`;
+  }
+  html+=`</tbody></table></div>
+  <p style="font-size:10px;color:var(--muted);margin-top:8px">
+    <b>Dias porto→fim</b> = dias corridos entre saída do porto e último dia de consumo na planta.
+    Δ Lim. = diferença ao limite de ${maxLot} dias.
+  </p>`;
+  document.getElementById('tab-lots').innerHTML=html;
+}
+
+function renderCal(allWds,nLines,_lineCaps){
+  const inp=(dayKey,model,val,isOvr)=>`<input type="number" min="0" max="${nLines}" value="${val}"
+    style="width:40px;padding:3px;border:1px solid ${isOvr?'var(--blue)':'var(--border)'};border-radius:3px;
+           font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;text-align:center;
+           background:${isOvr?'#EBF4FD':'#fff'};-moz-appearance:textfield"
+    onchange="setLineOverride('${dayKey}','${model}',this.value)">`;
+  const stockCurves=Object.fromEntries(MODELS.map(m=>{
+    const lots=(window._lots&&window._lots[m])||[];
+    const arrivals=lots.map(l=>({date:l.plant,qty:l.qty})).sort((a,b)=>a.date-b.date);
+    let cumRecv=0,cumProd=0,ai=0;
+    return[m,allWds.map(wd=>{
+      while(ai<arrivals.length&&arrivals[ai].date<=wd.date){cumRecv+=arrivals[ai].qty;ai++;}
+      cumProd+=wd.consume[m];
+      return Math.max(0,cumRecv-cumProd);
+    })];
+  }));
+  const activeLot=Object.fromEntries(MODELS.map(m=>{
+    const lots=(window._lots&&window._lots[m])||[];
+    const result=new Array(allWds.length).fill(null);
+    if(!lots.length)return[m,result];
+    let cumProd=0;
+    for(let wi=0;wi<allWds.length;wi++){
+      const day=allWds[wi].date;
+      // Find which lot this cumProd falls into BEFORE consuming today
+      // (show the lot that WILL be consumed today, or has remaining units)
+      const prodToday=allWds[wi].consume[m];
+      let cumQty=0;
+      for(let li=0;li<lots.length;li++){
+        const lotQty=lots[li].qty;
+        if(lots[li].plant>day) break; // lot not yet arrived (strict: arrived lots have plant <= day)
+        if(cumProd+prodToday<=cumQty) break; // haven't reached this lot yet
+        if(cumProd<cumQty+lotQty){
+          // This lot has remaining units AND production today touches it
+          // OR it still has units even without production today
+          const remaining=cumQty+lotQty-cumProd;
+          if(remaining>0) result[wi]=lots[li].lotNum;
+          break;
+        }
+        cumQty+=lotQty;
+      }
+      cumProd+=prodToday;
+    }
+    return[m,result];
+  }));
+  const nOverrides=Object.keys(lineOverrides).length;
+  const overrideBar=nOverrides>0
+    ?`<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#FFF8ED;border:1px solid #F5C27A;border-radius:6px">
+        <span style="font-size:11px;color:var(--amber);font-weight:700">⚠ ${nOverrides} dia(s) com alocação manual</span>
+        <button onclick="resetToOptimal()" style="padding:5px 14px;background:var(--teal);color:#fff;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">
+          🔄 Reprogramar para melhor alocação (EDD)
+        </button>
+      </div>`
+    :`<div style="margin-bottom:8px;font-size:10px;color:var(--muted)">Alocação automática ativa (EDD). Edite L.Spk/Cap/PHV para overrides manuais.</div>`;
+  let html=`${overrideBar}<div class="tscroll"><table class="dt"><thead><tr>
+    <th style="width:22px">#</th><th style="width:80px">Data</th><th style="width:28px">Dia</th>
+    <th style="color:#7ECDC6">Spk un</th><th style="color:#90BEF0">Cap un</th><th style="color:#F5C27A">PHV un</th>
+    <th>Total</th>
+    <th style="color:#7ECDC6">L.Spk</th><th style="color:#90BEF0">L.Cap</th><th style="color:#F5C27A">L.PHV</th>
+    <th style="color:#7ECDC6">Stk.Spk</th><th style="color:#90BEF0">Stk.Cap</th><th style="color:#F5C27A">Stk.PHV</th>
+  </tr></thead><tbody>`;
+  let prevMo=null,di=0,wdIdx=0;
+  const scrollEl=document.querySelector('#tab-cal .tscroll');
+  const savedScroll=scrollEl?scrollEl.scrollTop:0;
+  for(const wdObj of allWds){
+    if(wdObj.mo!==prevMo){
+      const tot=MODELS.reduce((s,m)=>s+wdObj.vols[m],0);
+      html+=`<tr class="mhdr"><td colspan="13">▌ ${MN[wdObj.mo].toUpperCase()} — ${tot} un | ${nLines} linhas</td></tr>`;
+      prevMo=wdObj.mo;di=0;
+    }
+    di++;
+    const caps=getCaps(wdObj.mo);
+    const maxD=nLines*Math.max(...MODELS.map(m=>caps[m]));
+    const la=wdObj.lineAlloc||{};
+    const dayKey=la._dayKey||dk(wdObj.date);
+    const isOvr=la._override||false;
+    const otMult=wdObj.otMult||1;
+    const otBadge=otMult>1?`<span style="font-size:9px;background:#2E4D7B;color:#fff;padding:1px 4px;border-radius:3px;margin-left:2px">⏰</span>`:'';
+    const cs=wdObj.total>maxD?'color:var(--red);font-weight:700':'';
+    const bg=isOvr?'#EDF4FF':(otMult>1?'#F0F4FF':(di%2===0?'#F8FAFD':'#fff'));
+    const lS=la["Spark EUV"]||0,lC=la["Captiva EV"]||0,lP=la["Captiva PHEV"]||0;
+    const ovrS=lineOverrides[dayKey]?.["Spark EUV"];
+    const ovrC=lineOverrides[dayKey]?.["Captiva EV"];
+    const ovrP=lineOverrides[dayKey]?.["Captiva PHEV"];
+    const stkS=stockCurves["Spark EUV"][wdIdx],stkC=stockCurves["Captiva EV"][wdIdx],stkP=stockCurves["Captiva PHEV"][wdIdx];
+    const alS=activeLot["Spark EUV"][wdIdx],alC=activeLot["Captiva EV"][wdIdx],alP=activeLot["Captiva PHEV"][wdIdx];
+    const ss=(v,prod)=>v===0&&prod===0?'color:var(--muted)':v===0?'color:var(--red);font-weight:700':prod===0&&v>0?'color:var(--orange);font-weight:600':v<50?'color:var(--orange);font-weight:600':'color:var(--teal)';
+    const sc=(stk,lot,bg2,fg2,prod)=>`<td style="padding:3px 5px;background:${bg2}20"><span style="${ss(stk,prod)}">${stk}</span>${lot!=null?`<span style="font-size:9px;color:${fg2};background:${bg2};padding:1px 3px;border-radius:3px;margin-left:2px;font-weight:700">L${lot}</span>`:''}</td>`;
+    const clearBtn=isOvr?`<button onclick="clearLineOverride('${dayKey}')" style="background:none;border:1px solid #FDECEC;color:var(--red);border-radius:3px;width:16px;height:16px;cursor:pointer;font-size:10px;line-height:1;vertical-align:middle;margin-left:2px">×</button>`:'';
+    wdIdx++;
+    html+=`<tr style="background:${bg}">
+      <td style="color:var(--muted);font-size:10px;text-align:center">${di}</td>
+      <td style="font-weight:600;font-size:10px;white-space:nowrap">${wdObj.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${otBadge}</td>
+      <td style="color:var(--muted);font-size:10px">${fw(wdObj.date)}</td>
+      <td style="background:${MBG["Spark EUV"]};color:${MFG["Spark EUV"]};font-weight:700">${wdObj.consume["Spark EUV"]}</td>
+      <td style="background:${MBG["Captiva EV"]};color:${MFG["Captiva EV"]};font-weight:700">${wdObj.consume["Captiva EV"]}</td>
+      <td style="background:${MBG["Captiva PHEV"]};color:${MFG["Captiva PHEV"]};font-weight:700">${wdObj.consume["Captiva PHEV"]}</td>
+      <td style="${cs};font-weight:700">${wdObj.total}</td>
+      <td style="padding:3px 4px">${inp(dayKey,"Spark EUV",ovrS!==undefined?ovrS:lS,ovrS!==undefined)}${ovrS!==undefined?clearBtn:''}</td>
+      <td style="padding:3px 4px">${inp(dayKey,"Captiva EV",ovrC!==undefined?ovrC:lC,ovrC!==undefined)}${ovrC!==undefined?clearBtn:''}</td>
+      <td style="padding:3px 4px">${inp(dayKey,"Captiva PHEV",ovrP!==undefined?ovrP:lP,ovrP!==undefined)}${ovrP!==undefined?clearBtn:''}</td>
+      ${sc(stkS,alS,MBG["Spark EUV"],MFG["Spark EUV"],wdObj.consume["Spark EUV"])}
+      ${sc(stkC,alC,MBG["Captiva EV"],MFG["Captiva EV"],wdObj.consume["Captiva EV"])}
+      ${sc(stkP,alP,MBG["Captiva PHEV"],MFG["Captiva PHEV"],wdObj.consume["Captiva PHEV"])}
+    </tr>`;
+  }
+  html+=`</tbody></table></div>
+  <p style="font-size:10px;color:var(--muted);margin-top:8px">
+    <b>L.Spk/Cap/PHV</b> editáveis. <span style="color:var(--blue);font-weight:700">Azul</span>=override manual. ⏰=hora extra.
+    <b>Stk</b>=estoque ao fim do dia. <span style="color:var(--red);font-weight:700">Vermelho=zerado</span> | <span style="color:var(--orange)">Laranja=baixo(&lt;50)</span>.
+  </p>`;
+  document.getElementById('tab-cal').innerHTML=html;
+  const newSE=document.querySelector('#tab-cal .tscroll');
+  if(newSE)newSE.scrollTop=savedScroll;
+}
+
+function resetToOptimal(){
+  if(document.body.classList.contains('view-mode'))return;
+  Object.keys(lineOverrides).forEach(k=>delete lineOverrides[k]);
+  recalc();
+}
+
+function renderLines(allWds,nLines,_lineCaps){
+  const byMo={};
+  allWds.forEach(wdObj=>{
+    const mo=wdObj.mo;
+    if(!byMo[mo])byMo[mo]={spark:0,captiva:0,phev:0,days:0,totalProd:0};
+    const la=wdObj.lineAlloc||{};
+    byMo[mo].spark+=la["Spark EUV"]||0;
+    byMo[mo].captiva+=la["Captiva EV"]||0;
+    byMo[mo].phev+=la["Captiva PHEV"]||0;
+    byMo[mo].days++;
+    byMo[mo].totalProd+=wdObj.total;
+  });
+  let html=`<div class="tscroll"><table class="dt"><thead><tr>
+    <th>Mês</th><th>D.Úteis</th>
+    <th style="color:#7ECDC6">Spark (L.média)</th>
+    <th style="color:#90BEF0">Captiva EV (L.média)</th>
+    <th style="color:#F5C27A">PHEV (L.média)</th>
+    <th>Total Linhas</th><th>Prod/Dia (média)</th><th>Cap%</th>
+  </tr></thead><tbody>`;
+  MOS.forEach((mo,i)=>{
+    const b=byMo[mo];if(!b)return;
+    const caps=getCaps(mo);
+    const maxD=nLines*Math.max(...MODELS.map(m=>caps[m]));
+    const bg=i%2===0?'#F8FAFD':'#fff';
+    const avgS=(b.spark/b.days).toFixed(1),avgC=(b.captiva/b.days).toFixed(1),avgP=(b.phev/b.days).toFixed(1);
+    const avgProd=(b.totalProd/b.days).toFixed(1);
+    const capPct=Math.round(b.totalProd/b.days/maxD*100);
+    html+=`<tr style="background:${bg}">
+      <td style="font-weight:700">${MN[mo]}</td><td>${b.days}</td>
+      <td style="background:${MBG["Spark EUV"]};color:${MFG["Spark EUV"]};font-weight:700">${avgS}L/dia</td>
+      <td style="background:${MBG["Captiva EV"]};color:${MFG["Captiva EV"]};font-weight:700">${avgC}L/dia</td>
+      <td style="background:${MBG["Captiva PHEV"]};color:${MFG["Captiva PHEV"]};font-weight:700">${avgP}L/dia</td>
+      <td style="font-weight:700">${nLines}</td>
+      <td style="font-weight:600">${avgProd} un/dia</td>
+      <td style="color:${capPct>90?'var(--red)':capPct>70?'var(--amber)':'var(--teal)'};font-weight:700">${capPct}%</td>
+    </tr>`;
+  });
+  html+=`</tbody></table></div>
+  <p style="font-size:10px;color:var(--muted);margin-top:8px">Alocação dinâmica (EDD). Capacidades por mês na aba ⚙ Cap. por Linha.</p>`;
+  document.getElementById('tab-lines').innerHTML=html;
+}
+
+function renderDash(data,lots){
+  const rows=[];
+  const gt={p:Object.fromEntries(MODELS.map(m=>[m,0])),r:Object.fromEntries(MODELS.map(m=>[m,0])),d:0};
+  const realProd=Object.fromEntries(MODELS.map(m=>[m,Object.fromEntries(MOS.map(mo=>[mo,0]))]));
+  if(window._allWds)window._allWds.forEach(w=>{MODELS.forEach(m=>{realProd[m][w.mo]+=w.consume[m];});});
+  const realRecv=Object.fromEntries(MODELS.map(m=>[m,Object.fromEntries(MOS.map(mo=>[mo,0]))]));
+  MODELS.forEach(m=>lots[m].forEach(l=>{const mo=l.porto.getMonth()+1;if(MOS.includes(mo))realRecv[m][mo]+=l.qty;}));
+  MOS.forEach((mo,i)=>{
+    const d=data[mo];if(!d)return;
+    const rm=Object.fromEntries(MODELS.map(m=>[m,realRecv[m][mo]]));
+    const rp=Object.fromEntries(MODELS.map(m=>[m,realProd[m][mo]]));
+    const pt=MODELS.reduce((s,m)=>s+rp[m],0),rt=MODELS.reduce((s,m)=>s+rm[m],0);
+    MODELS.forEach(m=>{gt.p[m]+=rp[m];gt.r[m]+=rm[m];});gt.d+=d.wds.length;
+    rows.push({mo,d,rm,rp,pt,rt,i});
+  });
+
+  // ── Chart factory ─────────────────────────────────────────────────────────
+  // slotW: width per bar slot (px in viewBox units)
+  // chartH: total chart height (px in viewBox units)
+  function stackedChart(title, labels, series, colorArr, maxVal, opts={}){
+    const slotW = opts.slotW || 100;
+    const cHpx  = opts.cHpx  || 200;  // plot area height
+    const n = labels.length;
+    const PL=48, PR=12, PT=32, PB=44, LEG=20;
+    const VW = PL + n*slotW + PR;
+    const VH = PT + cHpx + PB + LEG;
+    const barW = Math.round(slotW * 0.60);
+    const barOff = Math.round((slotW - barW) / 2);
+
+    const useScroll = opts.scroll || false;
+    let svg=`<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" `+
+            `preserveAspectRatio="xMidYMid meet" `+
+            (useScroll
+              ? `width="${VW}" height="${VH}" style="display:block;font-family:Arial,sans-serif;margin:0 auto"`
+              : `style="width:100%;height:${VH}px;display:block;font-family:Arial,sans-serif"`)
+            +`>`;
+    // Title
+    svg+=`<text x="${PL+n*slotW/2}" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#1A2B4A">${title}</text>`;
+    // Y grid + labels
+    const yTicks=5;
+    for(let t=0;t<=yTicks;t++){
+      const val=Math.round(maxVal*t/yTicks);
+      const y=PT+cHpx-Math.round(cHpx*t/yTicks);
+      svg+=`<line x1="${PL}" y1="${y}" x2="${PL+n*slotW}" y2="${y}" stroke="#DDE3EE" stroke-width="${t===0?1:0.7}"/>`;
+      const lbl=val>=1000?(val/1000).toFixed(1)+'k':String(val);
+      svg+=`<text x="${PL-4}" y="${y+4}" text-anchor="end" font-size="9" fill="#6B7A99">${lbl}</text>`;
+    }
+    // Y axis
+    svg+=`<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${PT+cHpx}" stroke="#9AACBF" stroke-width="1.2"/>`;
+    // Bars
+    labels.forEach((label,xi)=>{
+      const x=PL+xi*slotW+barOff;
+      let usedH=0;
+      series.forEach(({values},si)=>{
+        const v=values[xi]||0; if(!v)return;
+        const h=Math.max(1,Math.round(v/maxVal*cHpx));
+        const y=PT+cHpx-usedH-h;
+        svg+=`<rect x="${x}" y="${y}" width="${barW}" height="${h}" fill="${colorArr[si]}" rx="2"/>`;
+        if(h>16){
+          const lbl=v>=1000?(v/1000).toFixed(1)+'k':String(v);
+          svg+=`<text x="${x+barW/2}" y="${y+h/2+4}" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">${lbl}</text>`;
+        }
+        usedH+=h;
+      });
+      // Total above bar
+      const total=series.reduce((s,{values})=>s+(values[xi]||0),0);
+      if(total>0&&usedH>0){
+        const lbl=total>=1000?(total/1000).toFixed(1)+'k':String(total);
+        svg+=`<text x="${x+barW/2}" y="${PT+cHpx-usedH-5}" text-anchor="middle" font-size="8.5" fill="#1A2B4A" font-weight="700">${lbl}</text>`;
+      }
+      // X label
+      svg+=`<text x="${x+barW/2}" y="${PT+cHpx+15}" text-anchor="middle" font-size="${opts.xFontSize||9}" fill="#6B7A99">${label}</text>`;
+    });
+    // Legend centred below
+    const legTotalW=series.reduce((s,ser)=>s+ser.label.length*6+22,0);
+    let legX=(VW-legTotalW)/2;
+    const legY=PT+cHpx+PB-2;
+    series.forEach(({label},si)=>{
+      svg+=`<rect x="${legX}" y="${legY}" width="11" height="11" fill="${colorArr[si]}" rx="2"/>`;
+      svg+=`<text x="${legX+15}" y="${legY+9}" font-size="10" fill="#1A2B4A">${label}</text>`;
+      legX+=label.length*6+22;
+    });
+    svg+=`</svg>`;
+    return svg;
+  }
+
+  // ── ISO week helper ───────────────────────────────────────────────────────
+  function isoWeek(date){
+    const d=new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()));
+    const day=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-day);
+    const y=d.getUTCFullYear();
+    return{year:y,week:Math.ceil((((d-new Date(Date.UTC(y,0,1)))/86400000)+1)/7)};
+  }
+
+  // ── Filter checkboxes (shared by weekly prod + container charts) ──────────
+  const moFilter=MOS.map(mo=>`<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;cursor:pointer;background:#F0F3F8;padding:4px 10px;border-radius:20px;border:1px solid var(--border);user-select:none">
+    <input type="checkbox" class="week-mo-cb" value="${mo}" checked
+           onchange="renderWeeklyChart();renderContainerChart()" style="accent-color:var(--teal)">${MS[mo]}
+  </label>`).join('');
+
+  // ── Weekly production chart ───────────────────────────────────────────────
+  function renderWeeklyChart(){
+    if(!window._allWds)return;
+    const selMos=[...document.querySelectorAll('.week-mo-cb:checked')].map(el=>+el.value);
+    if(!selMos.length){document.getElementById('weekly-chart-wrap').innerHTML='<p style="color:var(--muted);font-size:12px;padding:16px">Selecione ao menos um mês.</p>';return;}
+    const wkMap={};
+    window._allWds.filter(w=>selMos.includes(w.mo)).forEach(w=>{
+      const{year,week}=isoWeek(w.date);
+      const key=`${year}-W${String(week).padStart(2,'0')}`;
+      if(!wkMap[key])wkMap[key]={label:`S${week}`,spark:0,captiva:0,phev:0};
+      wkMap[key].spark+=w.consume["Spark EUV"];
+      wkMap[key].captiva+=w.consume["Captiva EV"];
+      wkMap[key].phev+=w.consume["Captiva PHEV"];
+    });
+    const keys=Object.keys(wkMap).sort();
+    const wkRows=keys.map(k=>wkMap[k]);
+    if(!keys.length){document.getElementById('weekly-chart-wrap').innerHTML='<p style="color:var(--muted);font-size:12px;padding:16px">Sem dados.</p>';return;}
+    const maxW=Math.max(...wkRows.map(r=>r.spark+r.captiva+r.phev),1);
+    document.getElementById('weekly-chart-wrap').innerHTML=stackedChart(
+      'Produção Semanal por Modelo',
+      wkRows.map(r=>r.label),
+      [{label:'Spark EUV',values:wkRows.map(r=>r.spark)},
+       {label:'Captiva EV',values:wkRows.map(r=>r.captiva)},
+       {label:'Captiva PHEV',values:wkRows.map(r=>r.phev)}],
+      ['#0B7A6E','#1A4F8C','#A85A00'],maxW,
+      {slotW:70,cHpx:320,xFontSize:8.5,scroll:true}
+    );
+  }
+
+  // ── Daily container chart ─────────────────────────────────────────────────
+  function renderContainerChart(){
+    if(!window._allWds||!window._lots)return;
+    const selMos=[...document.querySelectorAll('.week-mo-cb:checked')].map(el=>+el.value);
+    if(!selMos.length){document.getElementById('cont-chart-wrap').innerHTML='<p style="color:var(--muted);font-size:12px;padding:16px">Selecione ao menos um mês.</p>';return;}
+
+    // Re-simulate containers for selected days
+    const allWds=window._allWds.filter(w=>selMos.includes(w.mo));
+    const lots2=window._lots;
+
+    // Build cumRecv for the full period (need full dataset for stock calc)
+    const cumRecvAll=Object.fromEntries(MODELS.map(m=>{
+      const arr=lots2[m].map(l=>({date:l.plant,qty:l.qty})).sort((a,b)=>a.date-b.date);
+      let cum=0,ai=0;
+      return[m,window._allWds.map(wd=>{
+        while(ai<arr.length&&arr[ai].date<=wd.date){cum+=arr[ai].qty;ai++;}
+        return cum;
+      })];
+    }));
+
+    // Build daily container data grouped by date key for selected months
+    const bodyRem2=Object.fromEntries(MODELS.map(m=>[m,0]));
+    const cumProd2=Object.fromEntries(MODELS.map(m=>[m,0]));
+
+    // Parts pull scheduling: distribute evenly across free storage window
+    const partsOnArrival2=Object.fromEntries(MODELS.map(m=>{
+      const map={};
+      const ml=window._lots[m]||[];
+      const wds=window._allWds;
+      let cumProd=0,cumQty=0,li=0;
+      const lotFPWi={};
+      wds.forEach((wd,wi)=>{
+        const prod=wd.consume[m];
+        if(prod>0&&li<ml.length){
+          while(li<ml.length&&cumProd>=cumQty+ml[li].qty){cumQty+=ml[li].qty;li++;}
+          if(li<ml.length&&!(li in lotFPWi)&&ml[li].plant<=wd.date)lotFPWi[li]=wi;
+        }
+        cumProd+=prod;
+      });
+      ml.forEach((lot,idx)=>{
+        const bc=Math.ceil(lot.qty/BATCH[m]);
+        const total=bc*contConfig[m].parts;
+        if(!total)return;
+        const pd=ad(lot.porto,10);
+        let lastDay=pd;
+        if(idx in lotFPWi){const fpd=wds[lotFPWi[idx]].date;if(fpd<lastDay)lastDay=fpd;}
+        const win=wds.filter(wd=>wd.date>=lot.plant&&wd.date<=lastDay);
+        if(!win.length){const key=dk(lot.plant);map[key]=(map[key]||0)+total;return;}
+        const base=Math.floor(total/win.length);
+        let rem=total-base*win.length;
+        win.forEach((wd,i)=>{
+          const pull=base+(i<rem?1:0);
+          if(pull>0){const key=dk(wd.date);map[key]=(map[key]||0)+pull;}
+        });
+      });
+      return[m,map];
+    }));
+
+    // Run simulation on ALL days to maintain state, but collect only selected months
+    const dailyConts={};
+    window._allWds.forEach((wd,i)=>{
+      const entry={date:wd.date,mo:wd.mo};
+      MODELS.forEach(m=>{
+        const c=contConfig[m];
+        const prod=wd.consume[m];
+        let body=0,parts=0;
+        // Parts: arrive with lot at plant
+        parts=partsOnArrival2[m][dk(wd.date)]||0;
+        if(prod>0){
+          bodyRem2[m]+=prod/c.bodyPerCont;
+          body=Math.floor(bodyRem2[m]);
+          bodyRem2[m]-=body;
+        }
+        cumProd2[m]+=prod;
+        entry[m]={body,parts,total:body+parts};
+      });
+      if(selMos.includes(wd.mo)){
+        const dk2=wd.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+        dailyConts[dk2]=entry;
+      }
+    });
+
+    const dayKeys=Object.keys(dailyConts).filter(k=>dailyConts[k][MODELS[0]]?.total||dailyConts[k][MODELS[1]]?.total||dailyConts[k][MODELS[2]]?.total);
+    if(!dayKeys.length){document.getElementById('cont-chart-wrap').innerHTML='<p style="color:var(--muted);font-size:12px;padding:16px">Sem containers no período.</p>';return;}
+
+    const dayLabels=dayKeys;
+    const maxC=Math.max(...dayKeys.map(k=>MODELS.reduce((s,m)=>s+(dailyConts[k][m]?.total||0),0)),1);
+
+    document.getElementById('cont-chart-wrap').innerHTML=stackedChart(
+      'Containers Puxados por Dia',
+      dayLabels,
+      [{label:'Spark EUV',   values:dayKeys.map(k=>dailyConts[k]["Spark EUV"]?.total||0)},
+       {label:'Captiva EV',  values:dayKeys.map(k=>dailyConts[k]["Captiva EV"]?.total||0)},
+       {label:'Captiva PHEV',values:dayKeys.map(k=>dailyConts[k]["Captiva PHEV"]?.total||0)}],
+      ['#0B7A6E','#1A4F8C','#A85A00'],maxC,
+      {slotW:55,cHpx:500,xFontSize:7.5,scroll:true}
+    );
+  }
+
+  window.renderWeeklyChart=renderWeeklyChart;
+  window.renderContainerChart=renderContainerChart;
+
+  // ── Monthly charts (bigger) ───────────────────────────────────────────────
+  const moLabels=rows.map(r=>MS[r.mo]);
+  const maxBoth=Math.max(...rows.map(r=>Math.max(r.pt,r.rt)),1);
+
+  const prodChart=stackedChart('Produção Mensal por Modelo (real)',moLabels,[
+    {label:'Spark EUV',   values:rows.map(r=>r.rp["Spark EUV"])},
+    {label:'Captiva EV',  values:rows.map(r=>r.rp["Captiva EV"])},
+    {label:'Captiva PHEV',values:rows.map(r=>r.rp["Captiva PHEV"])},
+  ],['#0B7A6E','#1A4F8C','#A85A00'],maxBoth,{slotW:120,cHpx:260});
+
+  const recvChart=stackedChart('Recebimento Mensal por Modelo',moLabels,[
+    {label:'Spark EUV',   values:rows.map(r=>r.rm["Spark EUV"])},
+    {label:'Captiva EV',  values:rows.map(r=>r.rm["Captiva EV"])},
+    {label:'Captiva PHEV',values:rows.map(r=>r.rm["Captiva PHEV"])},
+  ],['#0B7A6E','#1A4F8C','#A85A00'],maxBoth,{slotW:120,cHpx:260});
+
+  // ── Summary table ─────────────────────────────────────────────────────────
+  let tableHtml=`<div class="tscroll" style="max-height:240px"><table class="dt"><thead><tr>
+    <th>Mês</th><th>D.Úteis</th>
+    <th style="color:#7ECDC6">Prod Spark</th><th style="color:#90BEF0">Prod Captiva</th><th style="color:#F5C27A">Prod PHEV</th><th>Total Prod</th>
+    <th style="color:#7ECDC6">Receb Spark</th><th style="color:#90BEF0">Receb Captiva</th><th style="color:#F5C27A">Receb PHEV</th><th>Total Receb</th><th>Δ</th>
+  </tr></thead><tbody>`;
+  rows.forEach(({mo,d,rm,rp,pt,rt,i})=>{
+    const bg=i%2===0?'#F8FAFD':'#fff';
+    tableHtml+=`<tr style="background:${bg}"><td style="font-weight:700">${MN[mo]}</td><td>${d.wds.length}</td>
+      <td style="background:${MBG["Spark EUV"]};color:${MFG["Spark EUV"]};font-weight:700">${rp["Spark EUV"]}</td>
+      <td style="background:${MBG["Captiva EV"]};color:${MFG["Captiva EV"]};font-weight:700">${rp["Captiva EV"]}</td>
+      <td style="background:${MBG["Captiva PHEV"]};color:${MFG["Captiva PHEV"]};font-weight:700">${rp["Captiva PHEV"]}</td>
+      <td style="font-weight:700">${pt}</td>
+      <td style="background:${MBG["Spark EUV"]};color:${MFG["Spark EUV"]}">${rm["Spark EUV"]}</td>
+      <td style="background:${MBG["Captiva EV"]};color:${MFG["Captiva EV"]}">${rm["Captiva EV"]}</td>
+      <td style="background:${MBG["Captiva PHEV"]};color:${MFG["Captiva PHEV"]}">${rm["Captiva PHEV"]}</td>
+      <td style="font-weight:700">${rt}</td>
+      <td style="color:${rt-pt===0?'var(--teal)':'var(--amber)'};font-weight:700">+${rt-pt}</td>
+    </tr>`;
+  });
+  const gp2=MODELS.reduce((s,m)=>s+gt.p[m],0),gr=MODELS.reduce((s,m)=>s+gt.r[m],0);
+  tableHtml+=`<tr class="subr"><td>TOTAL</td><td>${gt.d}</td>${MODELS.map(m=>`<td>${gt.p[m]}</td>`).join('')}<td>${gp2}</td>${MODELS.map(m=>`<td>${gt.r[m]}</td>`).join('')}<td>${gr}</td><td>+${gr-gp2}</td></tr></tbody></table></div>`;
+
+  document.getElementById('tab-dash').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;overflow:hidden">${prodChart}</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;overflow:hidden">${recvChart}</div>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <span style="font-size:11px;font-weight:700;color:var(--navy)">🗓 Filtrar meses:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${moFilter}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:8px">📊 Produção Semanal</div>
+        <div id="weekly-chart-wrap" style="overflow-x:auto;overflow-y:hidden"></div>
+      </div>
+      <div style="margin-top:14px">
+        <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:8px">🚢 Containers Puxados por Dia</div>
+        <div id="cont-chart-wrap" style="overflow-x:auto;overflow-y:hidden"></div>
+      </div>
+    </div>
+    ${tableHtml}
+    <p style="font-size:10px;color:var(--muted);margin-top:8px">Δ = excedente recebido vs. produção.</p>`;
+
+  renderWeeklyChart();
+  renderContainerChart();
+}
+
+function exportExcel(){
+  if(!window._data)return;
+  const wb=XLSX.utils.book_new();
+  const lots=window._lots;const data=window._data;
+  const p=window._params||{};
+  const clearance=p.clearance||gp('clearance');
+  const maxLot=p.maxLot||gp('max_lot')||22;
+  const nLines=p.nLines||gp('n_lines')||5;
+  const lr=[["#","Modelo","Porto (Domingo)","Planta (chegada)","Qtd","Primeiro Consumo","Último Consumo","Dias Porto→Fim","Dias Planta→Fim","Δ Limite","Status"]];
+  MODELS.forEach(m=>lots[m].forEach(l=>{
+    const dp=l.days_porto,dpl=l.days_kit,diff=dp!=null?dp-maxLot:null;
+    lr.push([l.lotNum,m,fd(l.porto),fd(ad(l.porto,clearance)),l.qty,
+      l.firstCons?fd(l.firstCons):'—',l.lastCons?fd(l.lastCons):'—',
+      dp??'—',dpl??'—',diff!=null?(diff>0?`+${diff}`:diff):'—',
+      l.over?'EXCEDIDO':l.warn?'ATENÇÃO':dp?'OK':'—']);
+  }));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lr),"Controle de Lotes");
+  const rr=[["Porto (Domingo)","Planta (chegada)","Mês","Spark EUV","Captiva EV","Captiva PHEV","Total"]];
+  const byPorto=new Map();
+  MODELS.forEach(m=>lots[m].forEach(l=>{
+    const k=l.porto.getTime();if(!byPorto.has(k))byPorto.set(k,{porto:l.porto,models:{}});
+    byPorto.get(k).models[m]=(byPorto.get(k).models[m]||0)+l.qty;
+  }));
+  [...byPorto.values()].sort((a,b)=>a.porto-b.porto).forEach(row=>{
+    const tot=MODELS.reduce((s,m)=>s+(row.models[m]||0),0);
+    if(tot>0)rr.push([fd(row.porto),fd(ad(row.porto,clearance)),MN[row.porto.getMonth()+1],
+      row.models["Spark EUV"]||0,row.models["Captiva EV"]||0,row.models["Captiva PHEV"]||0,tot]);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rr),"Recebimento");
+  const cr=[["Data","Dia","Spark EUV","Captiva EV","Captiva PHEV","Total","L.Spark","L.Captiva","L.PHEV","Hora Extra"]];
+  window._allWds.forEach(w=>{
+    const la=w.lineAlloc||{};
+    cr.push([fd(w.date),fw(w.date),w.consume["Spark EUV"],w.consume["Captiva EV"],w.consume["Captiva PHEV"],w.total,
+      la["Spark EUV"]||0,la["Captiva EV"]||0,la["Captiva PHEV"]||0,w.otMult>1?'Sim':'Não']);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cr),"Calendário");
+  XLSX.writeFile(wb,"PACE_Planner_2026.xlsx");
+}
+
+function buildConfig(){
+  return {
+    version:1,
+    volumes:Object.fromEntries(MODELS.map(m=>[m,Object.fromEntries(MOS.map(mo=>[mo,gv(m,mo)]))])),
+    params:{clearance:gp('clearance'),max_lot:gp('max_lot'),n_lines:gp('n_lines'),
+      start_spark:document.getElementById('start_spark')?.value||'',
+      start_captiva:document.getElementById('start_captiva')?.value||'',
+      start_phev:document.getElementById('start_phev')?.value||''},
+    holidays:document.getElementById('holidays').value,
+    capState:Object.fromEntries(MOS.map(mo=>[mo,Object.fromEntries(MODELS.map(m=>[m,getCaps(mo)[m]]))])),
+    manualOrders:Object.fromEntries(MODELS.map(m=>[m,manualOrders[m].map(o=>({
+      porto:o.porto?o.porto.toISOString().slice(0,10):null,
+      qty:o.qty,splitKit:o.splitKit||false,
+      batteryPorto:o.batteryPorto?o.batteryPorto.toISOString().slice(0,10):null}))])),
+    manualOnly:{...manualOnly},
+    lineOverrides:Object.fromEntries(Object.entries(lineOverrides).map(([k,v])=>[k,{...v}])),
+    saturdayWeeks:[...saturdayWeeks],
+    overtimeDays:[...overtimeDays],
+    overtime_h:parseFloat(document.getElementById('overtime_h')?.value)||2,
+    demurrage_rate:parseFloat(document.getElementById('demurrage_rate')?.value)||150,
+    contConfig:Object.fromEntries(MODELS.map(m=>[m,{...contConfig[m]}])),
+    portoRates:{
+      normal:parseFloat(document.getElementById('ps_rate_normal')?.value)||80,
+      haz1:parseFloat(document.getElementById('ps_rate_haz1')?.value)||120,
+      haz2:parseFloat(document.getElementById('ps_rate_haz2')?.value)||200,
+      haz3:parseFloat(document.getElementById('ps_rate_haz3')?.value)||350,
+    },
+    fobState:Object.fromEntries(MODELS.map(m=>[m,{rate:fobState[m].rate,lots:{...fobState[m].lots}}])),
+  };
+}
+
+function saveConfig(){
+  const cfg=buildConfig();
+  const blob=new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='PACE_Planner_2026_config.json';a.click();
+  URL.revokeObjectURL(a.href);
+  // Also push to cloud if available
+  if(typeof _DOC!=='undefined'){
+    _DOC.set(cfg)
+      .then(()=>showCloudStatus('✅ Salvo na nuvem','var(--teal)'))
+      .catch(e=>showCloudStatus('⚠ Erro: '+e.message,'var(--red)'));
+  }
+}
+
+function loadConfig(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const cfg=JSON.parse(e.target.result);
+      if(!cfg.version)throw new Error('Arquivo inválido');
+      if(cfg.volumes)MODELS.forEach(m=>{MOS.forEach(mo=>{
+        const el=document.getElementById(`v_${m.replace(/ /g,'_')}_${mo}`);
+        if(el&&cfg.volumes[m]&&cfg.volumes[m][mo]!=null)el.value=cfg.volumes[m][mo];
+      });});
+      if(cfg.params){const p=cfg.params;
+        if(p.clearance!=null)document.getElementById('clearance').value=p.clearance;
+        if(p.max_lot!=null)document.getElementById('max_lot').value=p.max_lot;
+        if(p.n_lines!=null)document.getElementById('n_lines').value=p.n_lines;
+        if(p.start_spark)document.getElementById('start_spark').value=p.start_spark;
+        if(p.start_captiva)document.getElementById('start_captiva').value=p.start_captiva;
+        if(p.start_phev)document.getElementById('start_phev').value=p.start_phev;}
+      if(cfg.holidays!=null)document.getElementById('holidays').value=cfg.holidays;
+      if(cfg.capState)MOS.forEach(mo=>{if(cfg.capState[mo])MODELS.forEach(m=>{if(cfg.capState[mo][m]!=null)capState[mo][m]=cfg.capState[mo][m];});});
+      if(cfg.manualOrders)MODELS.forEach(m=>{if(Array.isArray(cfg.manualOrders[m]))manualOrders[m]=cfg.manualOrders[m].map(o=>({
+        porto:o.porto?parseDate(o.porto):null,qty:o.qty||BATCH[m],
+        splitKit:o.splitKit||false,batteryPorto:o.batteryPorto?parseDate(o.batteryPorto):null}));});
+      if(cfg.manualOnly)MODELS.forEach(m=>{if(cfg.manualOnly[m]!=null)manualOnly[m]=!!cfg.manualOnly[m];});
+      if(cfg.lineOverrides){Object.keys(lineOverrides).forEach(k=>delete lineOverrides[k]);Object.entries(cfg.lineOverrides).forEach(([k,v])=>{lineOverrides[k]={...v};});}
+      saturdayWeeks.clear();if(Array.isArray(cfg.saturdayWeeks))cfg.saturdayWeeks.forEach(k=>saturdayWeeks.add(k));
+      overtimeDays.clear();if(Array.isArray(cfg.overtimeDays))cfg.overtimeDays.forEach(k=>overtimeDays.add(k));
+      if(cfg.overtime_h!=null){const el=document.getElementById('overtime_h');if(el)el.value=cfg.overtime_h;}
+      renderCaps();renderSats();renderOrders();recalc();
+      // If in view-mode, show unofficial banner
+      if(document.body.classList.contains('view-mode')){
+        setUnofficialBanner(true);
+      } else {
+        alert('✅ Configuração carregada com sucesso!');
+      }
+    }catch(err){alert('❌ Erro ao carregar configuração: '+err.message);}
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+// ── CONTAINER CONFIG ─────────────────────────────────────────────────────────
+// contConfig[model] = {body: nContainers of body, bodyPerCont: units per body container, parts: nContainers of parts}
+// One lot = batch units. Containers per lot = body + parts.
+const contConfig = {
+  "Spark EUV":    {body:32, bodyPerCont:3, parts:5,  hazardous:0},
+  "Captiva EV":   {body:24, bodyPerCont:3, parts:6,  hazardous:0},
+  "Captiva PHEV": {body:24, bodyPerCont:3, parts:7,  hazardous:0},
+};
+const MAX_PLANT_STOCK = 96; // max kits on plant floor (not yet assembled)
+
+function totalContsPerLot(model){
+  const c=contConfig[model];
+  return c.body+c.parts;
+}
+function bodyContsForUnits(model,units){
+  const c=contConfig[model];
+  return Math.ceil(units/c.bodyPerCont);
+}
+
+function renderContainers(){
+  if(!window._allWds||!window._lots){
+    document.getElementById('tab-cont').innerHTML='<p style="padding:16px;color:var(--muted)">Carregue os dados primeiro.</p>';
+    return;
+  }
+  const allWds=window._allWds;
+  const lots=window._lots;
+  const clearance=gp('clearance');
+
+  // ── Config inputs ────────────────────────────────────────────────────────
+  let cfgHtml=`<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:14px">
+    <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:10px;letter-spacing:.5px">⚙ CONFIGURAÇÃO DE CONTAINERS POR LOTE</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">`;
+
+  MODELS.forEach(m=>{
+    const c=contConfig[m];
+    const bg=MBG[m],fg=MFG[m];
+    const total=c.body+c.parts;
+    cfgHtml+=`<div style="border:1px solid ${bg};border-radius:7px;overflow:hidden">
+      <div style="background:${fg};color:#fff;padding:7px 12px;font-size:11px;font-weight:700">${m}</div>
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:${bg}20">
+        <div style="display:flex;align-items:center;gap:8px">
+          <label style="font-size:10px;color:var(--muted);width:140px">Cont. carroceria/lote</label>
+          <input type="number" min="1" max="200" value="${c.body}" style="width:60px;padding:4px 6px;border:1px solid ${bg};border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;text-align:center"
+            onchange="contConfig['${m}'].body=+this.value;renderContainers()">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <label style="font-size:10px;color:var(--muted);width:140px">Carrocerias/container</label>
+          <input type="number" min="1" max="20" value="${c.bodyPerCont}" style="width:60px;padding:4px 6px;border:1px solid ${bg};border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;text-align:center"
+            onchange="contConfig['${m}'].bodyPerCont=+this.value;renderContainers()">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <label style="font-size:10px;color:var(--muted);width:140px">Cont. outras peças/lote</label>
+          <input type="number" min="0" max="100" value="${c.parts}" style="width:60px;padding:4px 6px;border:1px solid ${bg};border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;text-align:center"
+            onchange="contConfig['${m}'].parts=+this.value;renderContainers();renderPortoStorage()">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <label style="font-size:10px;color:var(--amber);width:140px">🔥 Carga perigosa/lote</label>
+          <input type="number" min="0" max="${c.parts}" value="${c.hazardous}" style="width:60px;padding:4px 6px;border:1px solid #F5C27A;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;text-align:center;background:#FFF8ED"
+            title="Containers de carga perigosa (subconjunto das outras peças)"
+            onchange="contConfig['${m}'].hazardous=Math.min(+this.value,contConfig['${m}'].parts);renderContainers();renderPortoStorage()">
+        </div>
+        <div style="font-size:11px;color:${fg};font-weight:700;padding-top:4px;border-top:1px solid ${bg}">
+          Total: <span style="font-size:14px">${total}</span> cont/lote · ${BATCH[m]} un
+          ${c.hazardous>0?`<span style="color:var(--amber);margin-left:8px">🔥 ${c.hazardous} perigosos</span>`:''}
+        </div>
+      </div>
+    </div>`;
+  });
+
+  cfgHtml+=`</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+      <label style="font-size:10px;font-weight:700;color:var(--muted)">ESTOQUE MÁX. NA PLANTA (kits não montados)</label>
+      <input type="number" min="1" max="500" value="${MAX_PLANT_STOCK}" id="max_plant_stock"
+        style="width:80px;padding:5px 8px;border:1px solid var(--border);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center"
+        onchange="window._maxPlantStock=+this.value;renderContainers()">
+      <span style="font-size:10px;color:var(--muted)">unidades (padrão: 96 = 1 lote de Spark)</span>
+    </div>
+  </div>`;
+
+  const maxStock = window._maxPlantStock || MAX_PLANT_STOCK;
+
+  // ── Daily simulation ─────────────────────────────────────────────────────
+  // Pull logic:
+  //   Each day, containers to pull = today's production converted to containers
+  //   body containers = ceil(prod / bodyPerCont)
+  //   parts containers = ceil(body_containers * parts / body)  [proportional to a full lot]
+  //   Kit stock = cumulative received - cumulative produced (how many unassembled kits on floor)
+
+  const cumRecv = Object.fromEntries(MODELS.map(m=>{
+    const arrivals = lots[m].map(l=>({date:l.plant,qty:l.qty})).sort((a,b)=>a.date-b.date);
+    let cum=0, ai=0;
+    return [m, allWds.map(wd=>{
+      while(ai<arrivals.length && arrivals[ai].date<=wd.date){cum+=arrivals[ai].qty;ai++;}
+      return cum;
+    })];
+  }));
+
+  const cumProd = Object.fromEntries(MODELS.map(m=>[m,0]));
+  const bodyRem = Object.fromEntries(MODELS.map(m=>[m,0]));
+
+  // Pre-build: for each model, map plant date → total parts containers arriving that day
+  // Parts pull scheduling: distribute containers evenly across free storage window
+  // Window = workdays from lot.plant to min(firstProdDay-1, porto+10)
+  // If production starts before porto+10, pull all just-in-time on prod start day
+  const partsOnArrival = Object.fromEntries(MODELS.map(m=>{
+    const map={};
+    const ml=lots[m];
+    if(!ml.length) return[m,map];
+
+    // Find first workday index where each lot starts being consumed (FIFO by cumProd)
+    let cumProd=0,cumQty=0,li=0;
+    const lotFirstProdWi={}; // lotIdx → wi of first production day
+    for(let wi=0;wi<allWds.length;wi++){
+      const prod=allWds[wi].consume[m];
+      if(prod>0&&li<ml.length){
+        while(li<ml.length&&cumProd>=cumQty+ml[li].qty){cumQty+=ml[li].qty;li++;}
+        if(li<ml.length&&!(li in lotFirstProdWi)&&ml[li].plant<=allWds[wi].date)
+          lotFirstProdWi[li]=wi;
+      }
+      cumProd+=prod;
+    }
+
+    ml.forEach((lot,idx)=>{
+      const batchCount=Math.ceil(lot.qty/BATCH[m]);
+      const totalParts=batchCount*contConfig[m].parts;
+      if(totalParts===0) return;
+
+      const portoDeadline=ad(lot.porto,10); // last free day
+
+      // Collect available workdays: from plant date to min(firstProdDay, portoDeadline)
+      let lastDay=portoDeadline;
+      if(idx in lotFirstProdWi){
+        const fpd=allWds[lotFirstProdWi[idx]].date;
+        if(fpd<lastDay) lastDay=fpd;
+      }
+
+      const windowDays=allWds.filter(wd=>wd.date>=lot.plant&&wd.date<=lastDay);
+
+      if(windowDays.length===0){
+        // No window — pull on plant date
+        const key=dk(lot.plant);
+        map[key]=(map[key]||0)+totalParts;
+        return;
+      }
+
+      // Distribute totalParts evenly across windowDays
+      const base=Math.floor(totalParts/windowDays.length);
+      let remainder=totalParts-base*windowDays.length;
+      windowDays.forEach((wd,i)=>{
+        const pull=base+(i<remainder?1:0);
+        if(pull>0){
+          const key=dk(wd.date);
+          map[key]=(map[key]||0)+pull;
+        }
+      });
+    });
+    return[m,map];
+  }));
+
+  // FIFO lot tracking for body containers only
+  const lotState = Object.fromEntries(MODELS.map(m=>{
+    return [m, {ci:0, lotRem: lots[m][0]?.qty||0}];
+  }));
+
+  const simData = allWds.map((wd,i)=>{
+    const row = {date:wd.date, mo:wd.mo};
+    MODELS.forEach(m=>{
+      const c    = contConfig[m];
+      const prod = wd.consume[m];
+      const modelLots = lots[m];
+      const stockBefore = Math.max(0, cumRecv[m][i] - cumProd[m]);
+
+      let pullBodyConts=0, pullPartsConts=0;
+
+      // Parts: pull all lots arriving at plant today
+      pullPartsConts = partsOnArrival[m][dk(wd.date)] || 0;
+
+      if(prod > 0){
+        // Body: fractional accumulator → exact total
+        bodyRem[m] += prod / c.bodyPerCont;
+        pullBodyConts = Math.floor(bodyRem[m]);
+        bodyRem[m]  -= pullBodyConts;
+
+        // Advance FIFO lot pointer for body tracking
+        const st = lotState[m];
+        let remaining = prod;
+        while(remaining > 0 && st.ci < modelLots.length){
+          if(wd.date <= modelLots[st.ci].plant) break;
+          const take = Math.min(remaining, st.lotRem);
+          st.lotRem -= take;
+          remaining -= take;
+          if(st.lotRem <= 0){
+            st.ci++;
+            st.lotRem = modelLots[st.ci]?.qty || 0;
+          }
+        }
+      }
+
+      const pullTotalConts = pullBodyConts + pullPartsConts;
+      cumProd[m] += prod;
+      const stockAfter = Math.max(0, cumRecv[m][i] - cumProd[m]);
+
+      row[m] = {prod, stockBefore, stockAfter, pullBodyConts, pullPartsConts, pullTotalConts};
+    });
+    return row;
+  });
+
+  // ── Render table ─────────────────────────────────────────────────────────
+  let tableHtml=`<div class="tscroll"><table class="dt"><thead><tr>
+    <th>#</th><th>Data</th><th>Dia</th>
+    <th style="color:#7ECDC6">Prod Spk</th>
+    <th style="color:#7ECDC6">Stk.Spk</th>
+    <th style="color:#7ECDC6">🚢 Body Spk</th>
+    <th style="color:#7ECDC6">📦 Peças Spk</th>
+    <th style="color:#90BEF0">Prod Cap</th>
+    <th style="color:#90BEF0">Stk.Cap</th>
+    <th style="color:#90BEF0">🚢 Body Cap</th>
+    <th style="color:#90BEF0">📦 Peças Cap</th>
+    <th style="color:#F5C27A">Prod PHV</th>
+    <th style="color:#F5C27A">Stk.PHV</th>
+    <th style="color:#F5C27A">🚢 Body PHV</th>
+    <th style="color:#F5C27A">📦 Peças PHV</th>
+    <th>🚢 Total</th>
+  </tr></thead><tbody>`;
+
+  let prevMo=null, di=0;
+  const MK=["Spark EUV","Captiva EV","Captiva PHEV"];
+  let totals={pull:0};MK.forEach(m=>{totals[m]={pull:0,body:0,parts:0};});
+
+  for(const row of simData){
+    if(row.mo!==prevMo){
+      tableHtml+=`<tr class="mhdr"><td colspan="16">▌ ${MN[row.mo].toUpperCase()} ${Y}</td></tr>`;
+      prevMo=row.mo;di=0;
+    }
+    di++;
+    const totalBody =MK.reduce((s,m)=>s+(row[m]?.pullBodyConts||0),0);
+    const totalParts=MK.reduce((s,m)=>s+(row[m]?.pullPartsConts||0),0);
+    const totalPull =totalBody+totalParts;
+    const onlyParts =totalParts>0&&totalBody===0&&MK.every(m=>!(row[m]?.prod));
+    const bg=di%2===0?'#F8FAFD':'#fff';
+    const rowBg=onlyParts?'#FFF8ED':totalPull>0?'#F0F7FF':bg;
+    MK.forEach(m=>{
+      if(row[m]){totals[m].pull+=(row[m].pullTotalConts||0);totals[m].body+=(row[m].pullBodyConts||0);totals[m].parts+=(row[m].pullPartsConts||0);}
+    });
+    totals.pull+=totalPull;
+
+    const cell=(m)=>{
+      const d=row[m];if(!d)return`<td>—</td><td>—</td><td>—</td><td>—</td>`;
+      const stkC=d.stockAfter===0?'color:var(--red);font-weight:700':d.stockAfter<48?'color:var(--orange);font-weight:600':'color:var(--teal)';
+      const bodyC=d.pullBodyConts>0?'font-weight:700;color:var(--blue)':'color:var(--muted)';
+      const partsC=d.pullPartsConts>0?'font-weight:700;color:var(--amber);background:#FFF8ED':'color:var(--muted)';
+      return`
+        <td style="background:${MBG[m]}20;color:${MFG[m]};font-weight:700">${d.prod||'—'}</td>
+        <td style="${stkC}">${d.stockAfter}</td>
+        <td style="${bodyC}">${d.pullBodyConts||'—'}</td>
+        <td style="${partsC};text-align:center">${d.pullPartsConts||'—'}</td>`;
+    };
+
+    tableHtml+=`<tr style="background:${rowBg}">
+      <td style="color:var(--muted);font-size:10px">${di}</td>
+      <td style="font-weight:600;font-size:10px">${row.date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${onlyParts?'<span style="font-size:9px;color:var(--amber);margin-left:3px">📦</span>':''}</td>
+      <td style="color:var(--muted);font-size:10px">${fw(row.date)}</td>
+      ${MK.map(m=>cell(m)).join('')}
+      <td style="font-weight:700;color:${totalPull>0?'var(--blue)':'var(--muted)'}">${totalPull?`${totalBody}+${totalParts}`:'—'}</td>
+    </tr>`;
+  }
+
+  // Totals row
+  tableHtml+=`<tr class="subr"><td colspan="3">TOTAL</td>
+    ${MK.map(m=>`<td></td><td></td><td>${totals[m].body}+${totals[m].parts}=${totals[m].pull}</td><td style="font-size:10px">${totals[m].body}+${totals[m].parts}</td>`).join('')}
+    <td>${MK.reduce((s,m)=>s+totals[m].body,0)}+${MK.reduce((s,m)=>s+totals[m].parts,0)}=${totals.pull}</td>
+  </tr></tbody></table></div>`;
+
+  // Summary cards
+  const summaryCards=MK.map(m=>{
+    const c=contConfig[m];
+    const total=c.body+c.parts;
+    return`<div style="background:${MBG[m]}20;border:1px solid ${MBG[m]};border-radius:8px;padding:12px 16px;text-align:center">
+      <div style="font-size:11px;font-weight:700;color:${MFG[m]};margin-bottom:6px">${m}</div>
+      <div style="font-size:22px;font-weight:700;color:var(--navy);font-family:'IBM Plex Mono',monospace">${totals[m].pull}</div>
+      <div style="font-size:10px;color:var(--muted)">containers total</div>
+      <div style="margin-top:6px;font-size:11px;color:${MFG[m]}">${totals[m].body} carroceria + ${totals[m].parts} peças</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">${total} cont/lote · ${BATCH[m]} un</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('tab-cont').innerHTML=`
+    ${cfgHtml}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
+      ${summaryCards}
+      <div style="background:#E8EDF5;border:1px solid var(--border);border-radius:8px;padding:12px 16px;text-align:center">
+        <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:6px">TOTAL GERAL</div>
+        <div style="font-size:28px;font-weight:700;color:var(--navy);font-family:'IBM Plex Mono',monospace">${totals.pull}</div>
+        <div style="font-size:10px;color:var(--muted)">containers no período</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Estoque alvo: ${maxStock} kits na planta</div>
+      </div>
+    </div>
+    ${tableHtml}
+    <p style="font-size:10px;color:var(--muted);margin-top:8px">
+      <b>🚢 Body</b> = containers de carroceria puxados conforme produção diária.
+      <b>📦 Peças</b> = containers de outras peças puxados <b>na chegada do lote na planta</b> (independente da produção).
+      Linha <span style="color:var(--amber);font-weight:700">laranja</span> = dia de chegada de peças sem produção.
+      <span style="color:var(--red)">Vermelho=estoque zerado</span> | <span style="color:var(--orange)">Laranja=baixo(&lt;48)</span>.
+    </p>`;
+}
+
+
+function renderPortoStorage(){
+  const el=document.getElementById('tab-porto-storage');
+  if(!window._lots||!window._allWds){
+    el.innerHTML='<p style="padding:16px;color:var(--muted)">Carregue os dados primeiro.</p>';
+    return;
+  }
+  const lots=window._lots;
+  const allWds=window._allWds;
+  const maxLot=gp('max_lot')||21;
+  const clearance=gp('clearance')||7;
+
+  const rNormal = parseFloat(document.getElementById('ps_rate_normal')?.value)||80;
+  const rHaz1   = parseFloat(document.getElementById('ps_rate_haz1')?.value)||120;
+  const rHaz2   = parseFloat(document.getElementById('ps_rate_haz2')?.value)||200;
+  const rHaz3   = parseFloat(document.getElementById('ps_rate_haz3')?.value)||350;
+
+  // Body container pulls per day per model (from simulation)
+  // bodyRem accumulator → same logic as renderContainers
+  const bodyPullsByDay = Object.fromEntries(MODELS.map(m=>{
+    const c=contConfig[m];
+    const map={}; // dateKey → body conts pulled
+    let acc=0;
+    allWds.forEach(wd=>{
+      const prod=wd.consume[m];
+      if(prod>0){
+        acc+=prod/c.bodyPerCont;
+        const pulled=Math.floor(acc);
+        if(pulled>0){
+          const key=dk(wd.date);
+          map[key]=(map[key]||0)+pulled;
+          acc-=pulled;
+        }
+      }
+    });
+    return[m,map];
+  }));
+
+  // Parts containers: pulled on lot arrival day (plant date)
+  // Time in port = clearance days (fixed) → never exceeds limit if clearance <= maxLot
+  // Hazardous containers: pulled on batteryPlant date
+  // Time in port = batteryPlant - batteryPorto = clearance days → same
+
+  // For each lot, compute storage cost:
+  // Body: for each production day, compute days_in_port = prod_day - lot.porto
+  //       if days_in_port > maxLot → cost += body_conts_pulled_that_day * (days_in_port - maxLot) * rNormal
+  // Parts: time = clearance → if clearance > maxLot → cost (unlikely)
+  // Haz:  time = clearance → tiered periods based on clearance
+
+  // Pre-compute FIFO lot consumption per workday (same as demurrage)
+  const lotConsumption={};
+  MODELS.forEach(m=>{
+    const ml=lots[m];
+    if(!ml.length){lotConsumption[m]=[];return;}
+    const lotRems=ml.map(l=>l.qty);
+    const byLot=ml.map(()=>new Array(allWds.length).fill(0));
+    let ci=0;
+    allWds.forEach((wd,wi)=>{
+      let tp=wd.consume[m];
+      while(tp>0&&ci<ml.length){
+        if(wd.date<ml[ci].plant)break;
+        const take=Math.min(tp,lotRems[ci]);
+        byLot[ci][wi]=take;lotRems[ci]-=take;tp-=take;
+        if(lotRems[ci]<=0)ci++;
+      }
+    });
+    lotConsumption[m]=byLot;
+  });
+
+  let grandNormal=0,grandHaz=0;
+  const lotRows=[];
+
+  MODELS.forEach(m=>{
+    const c=contConfig[m];
+    lots[m].forEach((lot,li)=>{
+      if(!lot.lastCons||!lot.porto)return;
+      const ca=lotConsumption[m][li]||[];
+      const lotsCount=Math.ceil(lot.qty/BATCH[m]);
+      const hazConts=lotsCount*c.hazardous;
+      const normConts=lotsCount*(c.body+c.parts)-hazConts;
+
+      // ── Body storage: day-by-day for this lot ──────────────────────────────
+      // Track remaining units in this lot to apportion body containers
+      let lotRem=lot.qty;
+      let normalCost=0;
+      const bodyDetails=[]; // {date, bodyConts, daysInPort, excessDays, cost}
+
+      allWds.forEach((wd,wi)=>{
+        if(wd.date<lot.plant)return;
+        const consumed=ca[wi]||0;
+        if(consumed<=0){lotRem=Math.max(0,lotRem-consumed);return;}
+        // Body containers pulled today from THIS lot
+        const fraction=consumed/lot.qty; // proportion of lot consumed today
+        const bodyPulled=Math.round(fraction*lotsCount*c.body);
+        if(bodyPulled>0){
+          const daysInPort=db(lot.porto,wd.date);
+          const excess=Math.max(0,daysInPort-maxLot);
+          const dayCost=bodyPulled*excess*rNormal;
+          normalCost+=dayCost;
+          if(excess>0) bodyDetails.push({date:wd.date,bodyConts:bodyPulled,daysInPort,excess,cost:dayCost});
+        }
+        lotRem=Math.max(0,lotRem-consumed);
+      });
+
+      // ── Parts storage: clearance days (fixed) ──────────────────────────────
+      // Parts pulled on plant arrival = clearance days in port
+      // Parts cost only if clearance > maxLot (very unlikely)
+      const partsDays=clearance;
+      const partsConts=lotsCount*(c.parts-c.hazardous);
+      const partsExcess=Math.max(0,partsDays-maxLot);
+      const partsCost=partsExcess*partsConts*rNormal;
+      normalCost+=partsCost;
+
+      // ── Hazardous storage: from batteryPorto to batteryPlant (when pulled from port) ──
+      // Hazardous containers are pulled from port when the battery arrives at plant
+      // batteryPlant = batteryPorto + clearance
+      // If no splitKit, hazPorto = lot.porto, pulled at lot.plant
+      const hazPorto = lot.splitKit && lot.batteryPorto ? lot.batteryPorto : lot.porto;
+      const hazPlant = lot.splitKit && lot.batteryPorto ? ad(lot.batteryPorto, clearance) : lot.plant;
+      const hazDays  = hazPorto && hazPlant ? db(hazPorto, hazPlant) : clearance;
+      let hazCost=0;
+      const periods=[];
+      if(hazConts>0&&hazDays>=11){
+        const p1=hazConts*rHaz1; periods.push({label:`P1 retroativo (1-10d)`,cost:p1}); hazCost+=p1;
+        const p2=hazConts*rHaz2; periods.push({label:'P2 (11-20d)',cost:p2}); hazCost+=p2;
+      }
+      if(hazConts>0&&hazDays>=21){
+        const p3=hazConts*rHaz3; periods.push({label:'P3 (21-30d)',cost:p3}); hazCost+=p3;
+      }
+
+      const totalCost=normalCost+hazCost;
+      grandNormal+=normalCost; grandHaz+=hazCost;
+      lotRows.push({lot,model:m,normalCost,hazCost,totalCost,hazConts,normConts,
+                    bodyDetails,hazDays,partsDays,partsExcess,periods,lotsCount,c});
+    });
+  });
+
+  // ── Inputs UI ─────────────────────────────────────────────────────────────
+  let html=`
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 18px;margin-bottom:16px">
+    <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:12px;letter-spacing:.5px">⚙ TARIFAS DE ARMAZENAGEM NO PORTO</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:10px">📦 Containers Normais (carroceria)</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <label style="font-size:10px;color:var(--muted);flex:1">R$/dia/container (após ${maxLot} dias no porto)</label>
+          <input type="number" id="ps_rate_normal" min="0" step="1" value="${rNormal}"
+            style="width:90px;padding:5px 8px;border:1px solid var(--border);border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center"
+            oninput="renderPortoStorage()">
+        </div>
+        <div style="font-size:10px;color:var(--muted)">Cobrado por container de body a partir do dia (porto→puxada na planta) que exceder ${maxLot} dias</div>
+      </div>
+      <div style="border:1px solid #F5C27A;border-radius:8px;padding:12px;background:#FFFDF5">
+        <div style="font-size:11px;font-weight:700;color:var(--amber);margin-bottom:10px">🔥 Containers de Carga Perigosa (baterias)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px">
+          <div>
+            <div style="font-size:9px;color:var(--muted);margin-bottom:4px">Período 1 (1-10d) — base</div>
+            <input type="number" id="ps_rate_haz1" min="0" step="1" value="${rHaz1}"
+              style="width:100%;padding:5px;border:1px solid #F5C27A;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center;background:#FFF8ED"
+              oninput="renderPortoStorage()">
+            <div style="font-size:9px;color:var(--teal);margin-top:3px">✅ Gratuito se ≤10d</div>
+          </div>
+          <div>
+            <div style="font-size:9px;color:var(--muted);margin-bottom:4px">Período 2 (11-20d)</div>
+            <input type="number" id="ps_rate_haz2" min="0" step="1" value="${rHaz2}"
+              style="width:100%;padding:5px;border:1px solid #F5C27A;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center;background:#FFF8ED"
+              oninput="renderPortoStorage()">
+            <div style="font-size:9px;color:var(--orange);margin-top:3px">⚠ P1 retroativo + P2</div>
+          </div>
+          <div>
+            <div style="font-size:9px;color:var(--muted);margin-bottom:4px">Período 3 (21-30d)</div>
+            <input type="number" id="ps_rate_haz3" min="0" step="1" value="${rHaz3}"
+              style="width:100%;padding:5px;border:1px solid #F5C27A;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;text-align:center;background:#FFF8ED"
+              oninput="renderPortoStorage()">
+            <div style="font-size:9px;color:var(--red);margin-top:3px">🔴 P1+P2+P3 somados</div>
+          </div>
+        </div>
+        <div style="font-size:10px;color:var(--muted)">Tempo no porto = clearance (${clearance}d) — puxados na chegada do lote na planta</div>
+      </div>
+    </div>
+  </div>`;
+
+  if(lotRows.length===0){
+    html+=`<div style="text-align:center;padding:32px;color:var(--teal)"><div style="font-size:40px">✅</div><div style="font-size:14px;font-weight:700;margin-top:10px">Sem dados</div></div>`;
+  } else {
+    html+=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Armazenagem Body</div>
+        <div style="font-size:22px;font-weight:700;color:var(--navy);font-family:'IBM Plex Mono',monospace">R$ ${grandNormal.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
+      </div>
+      <div style="background:#FFF8ED;border:1px solid #F5C27A;border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:var(--amber);margin-bottom:4px">🔥 Armazenagem Perigosa</div>
+        <div style="font-size:22px;font-weight:700;color:var(--amber);font-family:'IBM Plex Mono',monospace">R$ ${grandHaz.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
+      </div>
+      <div style="background:var(--navy);border-radius:8px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:#9BB4D0;margin-bottom:4px">TOTAL GERAL</div>
+        <div style="font-size:26px;font-weight:700;color:#fff;font-family:'IBM Plex Mono',monospace">R$ ${(grandNormal+grandHaz).toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
+      </div>
+    </div>`;
+
+    html+=`<div class="tscroll"><table class="dt"><thead><tr>
+      <th>#</th><th>Modelo</th><th>Porto</th><th>Qtd</th>
+      <th>🚢 Cont. Body com excesso</th><th>Custo Body</th>
+      <th>🔥 Cont. Perigosos</th><th>Dias haz</th><th>Custo Perigosos</th>
+      <th>Total Lote</th>
+    </tr></thead><tbody>`;
+
+    lotRows.forEach(({lot,model,normalCost,hazCost,totalCost,hazConts,bodyDetails,hazDays,periods,lotsCount,c},i)=>{
+      const bg=i%2===0?'#F8FAFD':'#fff';
+      const bodyDetail=bodyDetails.length>0
+        ?bodyDetails.map(b=>`<span style="font-size:9px;display:block">📅 ${fd(b.date)}: ${b.bodyConts}cont × +${b.excess}d = R$${b.cost.toLocaleString('pt-BR',{minimumFractionDigits:0})}</span>`).join('')
+        :'<span style="font-size:9px;color:var(--muted)">Sem excesso</span>';
+      const hazDetail=periods.length>0
+        ?periods.map(p=>`<span style="font-size:9px;display:block">${p.label}: R$${p.cost.toLocaleString('pt-BR',{minimumFractionDigits:0})}</span>`).join('')
+        :(hazConts>0?`<span style="font-size:9px;color:var(--teal)">✅ ${hazDays}d ≤ 10d (gratuito)</span>`:'—');
+      html+=`<tr style="background:${bg}">
+        <td style="font-weight:700">${lot.lotNum}</td>
+        <td><span style="background:${MBG[model]};color:${MFG[model]};padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700">${model.split(' ')[0]}</span></td>
+        <td style="font-weight:600">${fd(lot.porto)}</td>
+        <td style="background:${MBG[model]};color:${MFG[model]};font-weight:700">${lot.qty}</td>
+        <td style="font-size:10px">${bodyDetail}</td>
+        <td style="text-align:right;font-weight:700;color:${normalCost>0?'var(--red)':'var(--muted)'}">R$ ${normalCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+        <td style="font-size:10px">${hazDetail}</td>
+        <td style="text-align:center;color:${hazDays>20?'var(--red)':hazDays>10?'var(--orange)':'var(--teal)'};font-weight:700">${hazConts>0?hazDays+'d':'—'}</td>
+        <td style="text-align:right;font-weight:700;color:${hazCost>0?'var(--amber)':'var(--muted)'}">R$ ${hazCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+        <td style="text-align:right;font-weight:700;color:var(--navy)">R$ ${totalCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      </tr>`;
+    });
+
+    html+=`<tr class="subr"><td colspan="5">TOTAL</td>
+      <td style="text-align:right">R$ ${grandNormal.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td colspan="2"></td>
+      <td style="text-align:right">R$ ${grandHaz.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td style="text-align:right">R$ ${(grandNormal+grandHaz).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+    </tr></tbody></table></div>
+    <p style="font-size:10px;color:var(--muted);margin-top:8px">
+      <b>Body:</b> cobrado por container de carroceria puxado com mais de ${maxLot} dias desde o porto.
+      <b>Peças:</b> ${clearance}d no porto (dentro do limite — sem custo).
+      <b>Perigosos:</b> ${clearance}d no porto — custo por período se clearance &gt; 10d.
+    </p>`;
+  }
+
+  el.innerHTML=html;
+}
+
+
+function renderDemurrage(){
+  if(!window._lots||!window._allWds){
+    document.getElementById('tab-demurrage').innerHTML='<p style="padding:16px;color:var(--muted)">Carregue os dados primeiro.</p>';
+    return;
+  }
+  const lots=window._lots;
+  const allWds=window._allWds;
+  const maxLot=gp('max_lot')||22;
+  const rate=parseFloat(document.getElementById('demurrage_rate')?.value)||150;
+
+  const overLots=[];
+  MODELS.forEach(m=>{
+    lots[m].forEach(l=>{
+      if(!l.over||!l.lastCons)return;
+      overLots.push({...l,model:m});
+    });
+  });
+
+  if(overLots.length===0){
+    document.getElementById('tab-demurrage').innerHTML=`
+      <div style="text-align:center;padding:40px;color:var(--teal)">
+        <div style="font-size:48px">✅</div>
+        <div style="font-size:16px;font-weight:700;margin-top:12px">Sem demurrage</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">Todos os lotes foram consumidos dentro do limite de ${maxLot} dias.</div>
+      </div>`;
+    return;
+  }
+
+  function lotContsFromUnits(model,units){
+    if(units<=0)return 0;
+    const c=contConfig[model];
+    const bodyConts=Math.ceil(units/c.bodyPerCont);
+    const partsConts=Math.ceil(bodyConts*c.parts/c.body);
+    return bodyConts+partsConts;
+  }
+
+  let grandTotal=0;
+  let html=`<div style="background:#FFF0EE;border:1px solid var(--red);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <span style="font-size:12px;font-weight:700;color:var(--red)">⚠ ${overLots.length} lote(s) em demurrage — limite: ${maxLot} dias — R$ ${rate.toLocaleString('pt-BR',{minimumFractionDigits:2})}/dia/cont</span>
+  </div>`;
+
+  // Pre-compute global FIFO for each model: for each workday, how much is consumed from each lot
+  // lotConsumption[model][lotIdx][wi] = units consumed from lot lotIdx on workday wi
+  const lotConsumptionByModel = {};
+  MODELS.forEach(m => {
+    const modelLots = lots[m];
+    if(!modelLots.length){ lotConsumptionByModel[m]=[]; return; }
+    // lotRems tracks remaining units in each lot
+    const lotRems = modelLots.map(l => l.qty);
+    // For each workday, consume FIFO from lots
+    const byLot = modelLots.map(() => new Array(allWds.length).fill(0));
+    let ci = 0; // current lot index (FIFO)
+    allWds.forEach((wd, wi) => {
+      let toProduce = wd.consume[m];
+      while(toProduce > 0 && ci < modelLots.length) {
+        // Only consume from lot if plant date has passed
+        if(wd.date <= modelLots[ci].plant){ ci++; continue; }
+        const take = Math.min(toProduce, lotRems[ci]);
+        byLot[ci][wi] = take;
+        lotRems[ci] -= take;
+        toProduce -= take;
+        if(lotRems[ci] <= 0) ci++;
+      }
+    });
+    lotConsumptionByModel[m] = byLot;
+  });
+
+  const cards=overLots.sort((a,b)=>a.porto-b.porto).map(lot=>{
+    const m=lot.model;
+    const bg=MBG[m],fg=MFG[m];
+    const deadline=ad(lot.porto,maxLot);
+    const totalDemDays=(lot.days_porto||0)-maxLot;
+    const plantDate=lot.kitPlant||lot.plant;
+    // Find lot index in lots[m]
+    const lotIdx = lots[m].findIndex(l=>l.lotNum===lot.lotNum);
+    const consumptionArr = lotConsumptionByModel[m][lotIdx] || [];
+
+    // Build per-day data for this lot using its FIFO consumption
+    let lotRem = lot.qty;
+    const allLotDays = allWds
+      .map((wd, wi) => ({wd, wi, consumed: consumptionArr[wi]||0}))
+      .filter(({wd}) => wd.date > plantDate && wd.date <= lot.lastCons);
+
+    const lotDayData = allLotDays.map(({wd, consumed}) => {
+      const stockStart = lotRem;
+      lotRem = Math.max(0, lotRem - consumed);
+      return {wd, stockStart, consumed, stockEnd: lotRem};
+    });
+
+    const demDays = lotDayData.filter(d => d.wd.date > deadline);
+    let lotCost = 0;
+    const demRows = demDays.map((d, di) => {
+      const conts = lotContsFromUnits(m, d.stockStart);
+      const dayCost = conts * rate;
+      lotCost += dayCost;
+      return {...d, demDay: di+1, conts, dayCost};
+    });
+    grandTotal += lotCost;
+
+    return `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;overflow:hidden">
+      <div style="background:${fg};color:#fff;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <span style="font-weight:700;font-size:13px">Lote ${lot.lotNum} — ${m}</span>
+        <span style="font-size:11px;opacity:.85">📅 Porto: ${fd(lot.porto)}</span>
+        <span style="font-size:11px;opacity:.85">🏭 Planta: ${fd(plantDate)}</span>
+        <span style="font-size:11px;opacity:.85">📦 ${lot.qty} un</span>
+        <span style="background:rgba(255,255,255,.25);padding:3px 10px;border-radius:4px;font-size:11px;font-weight:700">
+          ${lot.days_porto}d total — <span style="color:#FFD700">+${totalDemDays}d acima do limite</span>
+        </span>
+        ${lot.manual?'<span style="background:rgba(255,255,255,.2);padding:2px 8px;border-radius:3px;font-size:10px">📌 Manual</span>':''}
+        <span style="margin-left:auto;background:rgba(255,255,255,.2);padding:4px 12px;border-radius:5px;font-size:13px;font-weight:700">
+          💲 R$ ${lotCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}
+        </span>
+      </div>
+      <div style="padding:12px 16px">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">
+          Limite expirou em <b>${fd(deadline)}</b>. Dias em demurrage: <b style="color:var(--red)">${totalDemDays} dias</b>
+          (${fd(ad(deadline,1))} → ${fd(lot.lastCons)})
+        </div>
+        <div class="tscroll" style="max-height:320px"><table class="dt">
+          <thead><tr>
+            <th>Data</th><th>Dia</th>
+            <th style="color:var(--red)">+Dia DEM</th>
+            <th>Estoque início</th>
+            <th>Prod do dia</th>
+            <th>Estoque fim</th>
+            <th>🚢 Cont. em DEM</th>
+            <th>💲 Custo do dia</th>
+          </tr></thead>
+          <tbody>
+            ${demRows.map(d=>{
+              const isLast=d.wd.date.getTime()===lot.lastCons.getTime();
+              const rowBg=isLast?'background:#FFF0EE':d.demDay%2===0?'#F8FAFD':'#fff';
+              return`<tr style="${rowBg}">
+                <td style="font-weight:600">${fd(d.wd.date)}</td>
+                <td style="color:var(--muted)">${fw(d.wd.date)}</td>
+                <td style="color:var(--red);font-weight:700;text-align:center">+${d.demDay}d</td>
+                <td style="background:${bg};color:${fg};font-weight:700;text-align:center">${d.stockStart}</td>
+                <td style="text-align:center;font-weight:600">${d.consumed}</td>
+                <td style="text-align:center;color:${d.stockEnd===0?'var(--muted)':d.stockEnd<50?'var(--orange)':'var(--teal)'}">${d.stockEnd}</td>
+                <td style="text-align:center;font-weight:700;color:var(--blue)">${d.conts}</td>
+                <td style="text-align:right;font-weight:700;color:var(--red)">R$ ${d.dayCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+              </tr>`;
+            }).join('')}
+            <tr style="background:#FFF0EE">
+              <td colspan="6" style="font-weight:700;color:var(--red);text-align:right">TOTAL LOTE ${lot.lotNum}</td>
+              <td colspan="2" style="font-weight:700;color:var(--red);text-align:right;font-size:13px">R$ ${lotCost.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+            </tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>`;
+  });
+
+  html+=cards.join('');
+  html+=`<div style="background:var(--navy);color:#fff;border-radius:8px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between">
+    <span style="font-size:13px;font-weight:700">💲 TOTAL GERAL DE DEMURRAGE</span>
+    <span style="font-size:20px;font-weight:700;font-family:'IBM Plex Mono',monospace">R$ ${grandTotal.toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>
+  </div>`;
+
+  document.getElementById('tab-demurrage').innerHTML=html;
+}
+
+
+
+function applyConfig(cfg){
+  if(!cfg.version)return;
+  if(cfg.volumes)MODELS.forEach(m=>{MOS.forEach(mo=>{
+    const el=document.getElementById(`v_${m.replace(/ /g,'_')}_${mo}`);
+    if(el&&cfg.volumes[m]&&cfg.volumes[m][mo]!=null)el.value=cfg.volumes[m][mo];
+  });});
+  if(cfg.params){const p=cfg.params;
+    if(p.clearance!=null)document.getElementById('clearance').value=p.clearance;
+    if(p.max_lot!=null)document.getElementById('max_lot').value=p.max_lot;
+    if(p.n_lines!=null)document.getElementById('n_lines').value=p.n_lines;
+    if(p.start_spark)document.getElementById('start_spark').value=p.start_spark;
+    if(p.start_captiva)document.getElementById('start_captiva').value=p.start_captiva;
+    if(p.start_phev)document.getElementById('start_phev').value=p.start_phev;
+  }
+  if(cfg.holidays!=null)document.getElementById('holidays').value=cfg.holidays;
+  if(cfg.capState)MOS.forEach(mo=>{if(cfg.capState[mo])MODELS.forEach(m=>{if(cfg.capState[mo][m]!=null)capState[mo][m]=cfg.capState[mo][m];});});
+  if(cfg.manualOrders)MODELS.forEach(m=>{if(Array.isArray(cfg.manualOrders[m]))manualOrders[m]=cfg.manualOrders[m].map(o=>({
+    porto:o.porto?parseDate(o.porto):null,qty:o.qty||BATCH[m],
+    splitKit:o.splitKit||false,batteryPorto:o.batteryPorto?parseDate(o.batteryPorto):null}));});
+  if(cfg.manualOnly)MODELS.forEach(m=>{if(cfg.manualOnly[m]!=null)manualOnly[m]=!!cfg.manualOnly[m];});
+  if(cfg.lineOverrides){Object.keys(lineOverrides).forEach(k=>delete lineOverrides[k]);Object.entries(cfg.lineOverrides).forEach(([k,v])=>{lineOverrides[k]={...v};});}
+  saturdayWeeks.clear();if(Array.isArray(cfg.saturdayWeeks))cfg.saturdayWeeks.forEach(k=>saturdayWeeks.add(k));
+  overtimeDays.clear();if(Array.isArray(cfg.overtimeDays))cfg.overtimeDays.forEach(k=>overtimeDays.add(k));
+  if(cfg.overtime_h!=null){const el=document.getElementById('overtime_h');if(el)el.value=cfg.overtime_h;}
+  if(cfg.demurrage_rate!=null){const el=document.getElementById('demurrage_rate');if(el)el.value=cfg.demurrage_rate;}
+  if(cfg.fobState)MODELS.forEach(m=>{
+    if(cfg.fobState[m]){
+      if(cfg.fobState[m].rate!=null)fobState[m].rate=cfg.fobState[m].rate;
+      if(cfg.fobState[m].lots)Object.assign(fobState[m].lots,cfg.fobState[m].lots);
+    }
+  });
+  const fobRateEl=document.getElementById('fob_rate_global');
+  if(fobRateEl&&cfg.fobState)fobRateEl.value=fobState[MODELS[0]].rate||5.5;
+  if(cfg.contConfig)MODELS.forEach(m=>{if(cfg.contConfig[m]){
+    Object.assign(contConfig[m],cfg.contConfig[m]);
+  }});
+  if(cfg.portoRates){
+    const r=cfg.portoRates;
+    if(r.normal!=null){const el=document.getElementById('ps_rate_normal');if(el)el.value=r.normal;}
+    if(r.haz1!=null){const el=document.getElementById('ps_rate_haz1');if(el)el.value=r.haz1;}
+    if(r.haz2!=null){const el=document.getElementById('ps_rate_haz2');if(el)el.value=r.haz2;}
+    if(r.haz3!=null){const el=document.getElementById('ps_rate_haz3');if(el)el.value=r.haz3;}
+  }
+}
+
+function reloadBaseConfig(){
+  applyConfig(BASE_CONFIG);
+  setUnofficialBanner(false);
+  renderCaps();renderSats();renderOrders();recalc();
+}
+
+
+const parseNum=s=>parseFloat(String(s).replace(',','.'))||0;
+
+function updateFOB(model, lotNum, value){
+  fobState[model].lots[lotNum]=parseNum(value);
+  // Update only the calculated cells without re-rendering
+  const rate=fobState[model].rate||parseNum(document.getElementById('fob_rate_global')?.value)||5.5;
+  const lot=(window._lots&&window._lots[model]||[]).find(l=>l.lotNum===lotNum);
+  if(!lot)return;
+  const cny=fobState[model].lots[lotNum];
+  const brlUnit=cny*rate;
+  const brlTotal=brlUnit*lot.qty;
+  const fg=MFG[model],bg=MBG[model];
+
+  // Update unit BRL cell
+  const unitEl=document.getElementById(`fob_brl_${model.replace(/ /g,'_')}_${lotNum}`);
+  if(unitEl) unitEl.textContent=brlUnit>0?'R$ '+brlUnit.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+
+  // Update total BRL cell
+  const totEl=document.getElementById(`fob_tot_${model.replace(/ /g,'_')}_${lotNum}`);
+  if(totEl){
+    totEl.textContent=brlTotal>0?'R$ '+brlTotal.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}):'—';
+    totEl.style.color=brlTotal>0?fg:'var(--muted)';
+  }
+
+  // Style the input itself
+  const inp=document.getElementById(`fob_inp_${model.replace(/ /g,'_')}_${lotNum}`);
+  if(inp){inp.style.background=cny>0?bg:'#fff';inp.style.color=cny>0?fg:'var(--muted)';}
+
+  // Update model subtotal row
+  const mKey=model.replace(/ /g,'_');
+  let mTotalBRL=0,mTotalCNY=0;
+  (window._lots&&window._lots[model]||[]).forEach(l=>{
+    const c=fobState[model].lots[l.lotNum]||0;
+    mTotalBRL+=c*rate*l.qty;
+    mTotalCNY+=c*l.qty;
+  });
+  const mCNYEl=document.getElementById(`fob_mcny_${mKey}`);
+  if(mCNYEl) mCNYEl.textContent='¥ '+mTotalCNY.toLocaleString('pt-BR',{maximumFractionDigits:0});
+  const mBRLEl=document.getElementById(`fob_mbrl_${mKey}`);
+  if(mBRLEl) mBRLEl.textContent='R$ '+mTotalBRL.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+
+  // Update model summary card
+  const cardEl=document.getElementById(`fob_card_${mKey}`);
+  if(cardEl) cardEl.textContent='R$ '+mTotalBRL.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+
+  // Update grand total
+  let grand=0;
+  MODELS.forEach(m=>{
+    const r2=fobState[m].rate||rate;
+    (window._lots&&window._lots[m]||[]).forEach(l=>{
+      grand+=(fobState[m].lots[l.lotNum]||0)*r2*l.qty;
+    });
+  });
+  const grandEl=document.getElementById('fob_grand');
+  if(grandEl) grandEl.textContent='R$ '+grand.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+
+function updateFOBRate(value){
+  const rate=parseNum(value)||5.5;
+  MODELS.forEach(m=>fobState[m].rate=rate);
+  if(!window._lots)return;
+  // Update all calculated cells without re-rendering (preserves focus)
+  let grand=0;
+  MODELS.forEach(m=>{
+    const fg=MFG[m],bg=MBG[m];
+    const mk=m.replace(/ /g,'_');
+    let mTotalBRL=0,mTotalCNY=0;
+    (window._lots[m]||[]).forEach(l=>{
+      const cny=fobState[m].lots[l.lotNum]||0;
+      const brlUnit=cny*rate;
+      const brlTotal=brlUnit*l.qty;
+      mTotalBRL+=brlTotal; mTotalCNY+=cny*l.qty;
+      const unitEl=document.getElementById(`fob_brl_${mk}_${l.lotNum}`);
+      if(unitEl) unitEl.textContent=brlUnit>0?'R$ '+brlUnit.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+      const totEl=document.getElementById(`fob_tot_${mk}_${l.lotNum}`);
+      if(totEl){totEl.textContent=brlTotal>0?'R$ '+brlTotal.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}):'—';
+        totEl.style.color=brlTotal>0?fg:'var(--muted)';}
+    });
+    grand+=mTotalBRL;
+    const mCNYEl=document.getElementById(`fob_mcny_${mk}`);
+    if(mCNYEl) mCNYEl.textContent='¥ '+mTotalCNY.toLocaleString('pt-BR',{maximumFractionDigits:0});
+    const mBRLEl=document.getElementById(`fob_mbrl_${mk}`);
+    if(mBRLEl) mBRLEl.textContent='R$ '+mTotalBRL.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+    const cardEl=document.getElementById(`fob_card_${mk}`);
+    if(cardEl) cardEl.textContent='R$ '+mTotalBRL.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+  });
+  const grandEl=document.getElementById('fob_grand');
+  if(grandEl) grandEl.textContent='R$ '+grand.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+
+function renderFOB(){
+  const el=document.getElementById('tab-fob');
+  if(!el)return;
+  if(!window._lots){
+    el.innerHTML='<p style="padding:16px;color:var(--muted)">Carregue os dados primeiro.</p>';
+    return;
+  }
+
+  const globalRate=parseNum(document.getElementById('fob_rate_global')?.value)||fobState["Spark EUV"].rate||5.5;
+  MODELS.forEach(m=>fobState[m].rate=globalRate);
+
+  let grandTotal=0;
+  const modelTotals={};
+  MODELS.forEach(m=>{
+    const rate=fobState[m].rate||globalRate;
+    let mTotal=0;
+    (window._lots[m]||[]).forEach(l=>{mTotal+=(fobState[m].lots[l.lotNum]||0)*rate*l.qty;});
+    modelTotals[m]=mTotal;
+    grandTotal+=mTotal;
+  });
+
+  const vm=document.body.classList.contains('view-mode');
+
+  let html=`
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 18px;margin-bottom:16px">
+    <div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:12px">⚙ TAXA DE CÂMBIO</div>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:11px;color:var(--muted)">CNY → BRL</span>
+        <input type="text" inputmode="decimal" id="fob_rate_global" value="${globalRate}"
+          style="width:100px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;
+          font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700;text-align:center"
+          oninput="updateFOBRate(this.value)">
+        <span style="font-size:11px;color:var(--muted)">R$/CNY</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted)">Insira o valor FOB por veículo (em CNY) para cada lote abaixo.</div>
+    </div>
+  </div>`;
+
+
+  html+=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:16px">
+    ${MODELS.map(m=>`
+    <div style="background:${MBG[m]};border:1px solid ${MFG[m]}40;border-radius:8px;padding:12px;text-align:center">
+      <div style="font-size:10px;color:${MFG[m]};font-weight:700;margin-bottom:4px">${m}</div>
+      <div id="fob_card_${m.replace(/ /g,'_')}" style="font-size:18px;font-weight:700;color:${MFG[m]};font-family:'IBM Plex Mono',monospace">
+        R$ ${modelTotals[m].toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0})}
+      </div>
+    </div>`).join('')}
+    <div style="background:var(--navy);border-radius:8px;padding:12px;text-align:center">
+      <div style="font-size:10px;color:#9BB4D0;font-weight:700;margin-bottom:4px">TOTAL GERAL</div>
+      <div id="fob_grand" style="font-size:22px;font-weight:700;color:#fff;font-family:'IBM Plex Mono',monospace">
+        R$ ${grandTotal.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0})}
+      </div>
+    </div>
+  </div>`;
+
+  // Table per model
+  MODELS.forEach(m=>{
+    const lots=window._lots[m]||[];
+    if(!lots.length)return;
+    const rate=fobState[m].rate||globalRate;
+    const fg=MFG[m],bg=MBG[m];
+    let mTotalCNY=0,mTotalBRL=0;
+
+    html+=`
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;overflow:hidden">
+      <div style="background:${fg};color:#fff;padding:10px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:16px">
+        <span>${m}</span>
+        <span style="font-size:11px;opacity:.8">lote ${BATCH[m]} un</span>
+        <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace">
+          R$ ${modelTotals[m].toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0})}
+        </span>
+      </div>
+      <div class="tscroll"><table class="dt"><thead><tr>
+        <th>#</th><th>Porto</th><th>Planta</th><th>Qtd</th>
+        <th>FOB/veículo (CNY)</th><th>FOB/veículo (BRL)</th><th>Total Lote (BRL)</th>
+      </tr></thead><tbody>`;
+
+    lots.forEach((lot,i)=>{
+      const cny=fobState[m].lots[lot.lotNum]||0;
+      const brlUnit=cny*rate;
+      const brlTotal=brlUnit*lot.qty;
+      mTotalCNY+=cny*lot.qty;
+      mTotalBRL+=brlTotal;
+      const rowBg=i%2===0?'#F8FAFD':'#fff';
+      html+=`<tr style="background:${rowBg}">
+        <td style="font-weight:700;color:var(--navy)">${lot.lotNum}</td>
+        <td style="font-size:11px">${fd(lot.porto)}</td>
+        <td style="font-size:11px;color:var(--teal)">${fd(lot.plant)}</td>
+        <td style="background:${bg};color:${fg};font-weight:700;text-align:center">${lot.qty}</td>
+        <td style="text-align:center;padding:4px 8px">
+          <input type="text" inputmode="decimal"
+            id="fob_inp_${m.replace(/ /g,'_')}_${lot.lotNum}"
+            value="${fobState[m].lots[lot.lotNum]||''}"
+            placeholder="0"
+            style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;
+            font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;text-align:center;
+            background:${cny>0?bg:'#fff'};color:${cny>0?fg:'var(--muted)'}"
+            oninput="updateFOB('${m}',${lot.lotNum},this.value)"
+            ${vm?'disabled':''}>
+          <span style="font-size:10px;color:var(--muted);margin-left:4px">¥</span>
+        </td>
+        <td id="fob_brl_${m.replace(/ /g,'_')}_${lot.lotNum}" style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;color:${brlUnit>0?'var(--navy)':'var(--muted)'}">
+          ${brlUnit>0?'R$ '+brlUnit.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
+        </td>
+        <td id="fob_tot_${m.replace(/ /g,'_')}_${lot.lotNum}" style="text-align:right;font-weight:700;font-family:'IBM Plex Mono',monospace;
+          color:${brlTotal>0?fg:'var(--muted)'};background:${brlTotal>0?bg+'40':'transparent'}">
+          ${brlTotal>0?'R$ '+brlTotal.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}):'—'}
+        </td>
+      </tr>`;
+    });
+
+    html+=`<tr class="subr">
+      <td colspan="3">TOTAL ${m.split(' ')[0]}</td>
+      <td style="text-align:center">${lots.reduce((s,l)=>s+l.qty,0)}</td>
+      <td id="fob_mcny_${m.replace(/ /g,'_')}" style="text-align:center;font-family:'IBM Plex Mono',monospace">¥ ${mTotalCNY.toLocaleString('pt-BR',{maximumFractionDigits:0})}</td>
+      <td></td>
+      <td id="fob_mbrl_${m.replace(/ /g,'_')}" style="text-align:right;font-weight:700">R$ ${mTotalBRL.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0})}</td>
+    </tr></tbody></table></div></div>`;
+  });
+
+  el.innerHTML=html;
+}
+
+
+function swP(panel, el){
+  // Switch parent panel
+  document.querySelectorAll('.ptab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.ppanel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('ppanel-'+panel).classList.add('active');
+}
+
+function sw(id, el, panel){
+  if(!panel){
+    // Legacy call — find which panel contains this tab and activate it
+    const tabEl = document.getElementById('tab-'+id);
+    if(!tabEl) return;
+    const pp = tabEl.closest('.ppanel');
+    if(pp){
+      // Activate parent panel first
+      const pId = pp.id.replace('ppanel-','');
+      document.querySelectorAll('.ptab').forEach(t=>t.classList.remove('active'));
+      document.querySelectorAll('.ppanel').forEach(p=>p.classList.remove('active'));
+      const ptab = document.querySelector('.ptab-'+pId);
+      if(ptab) ptab.classList.add('active');
+      pp.classList.add('active');
+    }
+    panel = pp ? pp.id.replace('ppanel-','') : null;
+  }
+  if(panel){
+    const pp = document.getElementById('ppanel-'+panel);
+    if(pp){
+      pp.querySelectorAll('.stab').forEach(t=>t.classList.remove('active'));
+      pp.querySelectorAll('.sc2').forEach(t=>t.classList.remove('active'));
+    }
+  }
+  if(el) el.classList.add('active');
+  const tabEl = document.getElementById('tab-'+id);
+  if(tabEl) tabEl.classList.add('active');
+}
+
+// ── FIREBASE ──────────────────────────────────────────────────────────────────
+const _fbConfig={
+  apiKey:"AIzaSyC_sJcIn7dHMpQ8GEWJOeHKQtJkiPmJu1o",
+  authDomain:"pace-planner-729cd.firebaseapp.com",
+  projectId:"pace-planner-729cd",
+  storageBucket:"pace-planner-729cd.firebasestorage.app",
+  messagingSenderId:"281285190246",
+  appId:"1:281285190246:web:3b4e67eb749c2e656343a7"
+};
+firebase.initializeApp(_fbConfig);
+const _db=firebase.firestore();
+const _DOC=_db.collection('pace').doc('config2026');
+
+let _saveTimer=null;
+let _cloudLoaded=false;
+
+// Save to Firestore (debounced 1.5s to avoid too many writes)
+function cloudSave(){
+  if(!document.body.classList.contains('view-mode')===false) return; // only editor saves
+  if(document.body.classList.contains('view-mode')) return;
+  clearTimeout(_saveTimer);
+  _saveTimer=setTimeout(async()=>{
+    try{
+      const cfg=buildConfig();
+      await _DOC.set(cfg);
+      showCloudStatus('✅ Salvo na nuvem','var(--teal)');
+    }catch(e){
+      showCloudStatus('⚠ Erro ao salvar: '+e.message,'var(--red)');
+    }
+  },1500);
+}
+
+// Load from Firestore on startup
+async function cloudLoad(){
+  try{
+    showCloudStatus('☁ Carregando...','var(--muted)');
+    const snap=await _DOC.get();
+    if(snap.exists){
+      const cfg=snap.data();
+      applyConfig(cfg);
+      // Restore fobState separately (nested objects need special handling)
+      if(cfg.fobState) MODELS.forEach(m=>{
+        if(cfg.fobState[m]){
+          fobState[m].rate=cfg.fobState[m].rate||5.5;
+          fobState[m].lots=cfg.fobState[m].lots||{};
+        }
+      });
+      renderCaps();renderSats();renderOrders();recalc();
+      setUnofficialBanner(false);
+      showCloudStatus('☁ Dados da nuvem carregados','var(--teal)');
+      _cloudLoaded=true;
+    } else {
+      // No cloud data yet — use BASE_CONFIG
+      showCloudStatus('☁ Sem dados na nuvem — usando config local','var(--muted)');
+      _cloudLoaded=true;
+    }
+  }catch(e){
+    showCloudStatus('⚠ Sem conexão — usando config local','var(--orange)');
+    _cloudLoaded=true;
+  }
+}
+
+function showCloudStatus(msg,color){
+  const el=document.getElementById('cloud-status');
+  if(el){el.textContent=msg;el.style.color=color;}
+}
+
+// Patch recalc to also trigger cloudSave
+const _origRecalc=recalc;
+recalc=function(){_origRecalc();cloudSave();};
+
+document.addEventListener('DOMContentLoaded',()=>{
+  buildInputs();
+  document.getElementById('holidays').value=BH.join('\n');
+  document.getElementById('holidays').addEventListener('input',recalc);
+  renderCaps();
+  applyConfig(BASE_CONFIG);
+  renderSats();
+  recalc();
+  // Load cloud data after initial render
+  cloudLoad();
+});
+</script>
+</body>
+</html>
